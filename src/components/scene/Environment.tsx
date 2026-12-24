@@ -1,0 +1,543 @@
+import { useEffect, useMemo, useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
+import * as THREE from 'three';
+import {
+  getAsphaltTexture,
+  getCityFacadeTextures,
+  getGrassTexture,
+  getPoolTileTexture,
+} from '../../utils/proceduralTextures';
+import { useAppStore } from '../../store/useAppStore';
+import { createTimeOfDayState, sampleTimeOfDay } from '../../utils/timeOfDay';
+
+function makeSeededRandom(seed: number) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+
+function createPalmFrondGeometry(): THREE.BufferGeometry {
+  const shape = new THREE.Shape();
+  shape.moveTo(0, 0);
+  shape.quadraticCurveTo(0.55, 1.1, 0.36, 2.55);
+  shape.quadraticCurveTo(0.12, 3.6, 0, 4.15);
+  shape.quadraticCurveTo(-0.12, 3.6, -0.36, 2.55);
+  shape.quadraticCurveTo(-0.55, 1.1, 0, 0);
+
+  const geo = new THREE.ShapeGeometry(shape, 12);
+  geo.rotateX(Math.PI * 0.42);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const z = pos.getZ(i);
+    const x = Math.abs(pos.getX(i));
+    const t = Math.max(0, z / 4.15);
+    pos.setY(i, pos.getY(i) - t * t * 1.75 - x * 0.22);
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/**
+ * Natural organic olive/forest trees (irregular trunks + 7 smaller varied-tone foliage tufts per tree)
+ * matching the realistic greenery in reference Images 2 & 4!
+ */
+function InstancedTrees() {
+  const trunkRef = useRef<THREE.InstancedMesh>(null);
+  const canopyRef = useRef<THREE.InstancedMesh>(null);
+  const palmTrunkRef = useRef<THREE.InstancedMesh>(null);
+  const palmFrondRef = useRef<THREE.InstancedMesh>(null);
+
+  const frondGeo = useMemo(() => createPalmFrondGeometry(), []);
+
+  const tuftsPerTree = 7;
+  const broadleafData = useMemo(() => {
+    const rand = makeSeededRandom(777);
+    const items: Array<{ x: number; z: number; scale: number; tint: number; seed: number; lean: number }> = [];
+    for (let i = 0; i < 130; i++) {
+      const angle = rand() * Math.PI * 2;
+      const dist = 30 + rand() * 104;
+      const x = Math.cos(angle) * dist;
+      const z = Math.sin(angle) * dist;
+      if (z > 8 && z < 72 && Math.abs(x) < 22) continue;
+      if (Math.hypot(x + 48, z + 26) < 26) continue;
+      if (Math.hypot(x - 52, z + 38) < 22) continue;
+      items.push({
+        x,
+        z,
+        scale: 0.72 + rand() * 0.9,
+        tint: rand(),
+        seed: rand() * 100,
+        lean: (rand() - 0.5) * 0.14,
+      });
+    }
+    // Add natural olive trees flanking the left arrival promenade (matching Image 2!)
+    items.push({ x: -24.5, z: 25.5, scale: 1.15, tint: 0.4, seed: 11, lean: 0.08 });
+    items.push({ x: -21.5, z: 16.5, scale: 1.0, tint: 0.7, seed: 22, lean: -0.06 });
+    items.push({ x: -29.0, z: 33.0, scale: 1.25, tint: 0.2, seed: 33, lean: 0.05 });
+    return items;
+  }, []);
+
+  const frondsPerPalm = 14;
+  const palmData = useMemo(() => {
+    const rand = makeSeededRandom(888);
+    const items: Array<{ x: number; z: number; scale: number; rot: number; lean: number }> = [];
+    const avenue: Array<[number, number]> = [
+      [-18, 18],
+      [-21, 39],
+      [-21, 52],
+      [17, 18],
+      [21, 39],
+      [20, 52],
+      [-24, 12],
+      [26, 4],
+      [-13, 56],
+      [13, 56],
+    ];
+    avenue.forEach(([x, z]) => {
+      items.push({
+        x,
+        z,
+        scale: 0.92 + rand() * 0.34,
+        rot: rand() * Math.PI * 2,
+        lean: 0.05 + rand() * 0.07,
+      });
+    });
+    return items;
+  }, []);
+
+  useEffect(() => {
+    const dummy = new THREE.Object3D();
+    const color = new THREE.Color();
+
+    if (trunkRef.current && canopyRef.current) {
+      let ci = 0;
+      // Rich muted Mediterranean olive/forest/sage palette (NO neon lime!)
+      const palette = ['#2d3f22', '#394f29', '#485d32', '#26361c', '#576b3b', '#3f522b'];
+      broadleafData.forEach((t, i) => {
+        dummy.position.set(t.x, 1.95 * t.scale, t.z);
+        dummy.rotation.set(t.lean, t.seed, -t.lean * 0.6);
+        dummy.scale.set(t.scale, t.scale, t.scale);
+        dummy.updateMatrix();
+        trunkRef.current!.setMatrixAt(i, dummy.matrix);
+
+        // 7 smaller asymmetric foliage tufts per tree for airy realistic canopy silhouette
+        const offsets: Array<[number, number, number, number]> = [
+          [0, 5.2, 0, 0.88],
+          [1.35, 4.4, 0.85, 0.72],
+          [-1.3, 4.6, -0.75, 0.76],
+          [0.35, 4.3, -1.35, 0.68],
+          [-0.85, 4.9, 1.15, 0.7],
+          [1.6, 5.0, -0.45, 0.62],
+          [-0.2, 5.65, 0.25, 0.58],
+        ];
+        offsets.forEach(([ox, oy, oz, sc], k) => {
+          const rx = ox * Math.cos(t.seed) - oz * Math.sin(t.seed);
+          const rz = ox * Math.sin(t.seed) + oz * Math.cos(t.seed);
+          dummy.position.set(t.x + rx * t.scale, oy * t.scale, t.z + rz * t.scale);
+          dummy.rotation.set(k * 0.4, t.seed + k, k * 0.2);
+          dummy.scale.set(t.scale * sc * 1.18, t.scale * sc * 0.78, t.scale * sc * 1.02);
+          dummy.updateMatrix();
+          canopyRef.current!.setMatrixAt(ci, dummy.matrix);
+          color.set(palette[(Math.floor(t.tint * 12) + k) % palette.length]);
+          canopyRef.current!.setColorAt(ci, color);
+          ci++;
+        });
+      });
+      trunkRef.current.instanceMatrix.needsUpdate = true;
+      canopyRef.current.instanceMatrix.needsUpdate = true;
+      if (canopyRef.current.instanceColor) canopyRef.current.instanceColor.needsUpdate = true;
+    }
+
+    if (palmTrunkRef.current && palmFrondRef.current) {
+      let fi = 0;
+      const frondPalette = ['#365424', '#42612b', '#4e6f33'];
+      palmData.forEach((p, i) => {
+        dummy.position.set(p.x, 3.8 * p.scale, p.z);
+        dummy.rotation.set(p.lean, p.rot, p.lean * 0.6);
+        dummy.scale.set(p.scale, p.scale, p.scale);
+        dummy.updateMatrix();
+        palmTrunkRef.current!.setMatrixAt(i, dummy.matrix);
+
+        const topX = p.x + Math.sin(p.rot) * 0.25;
+        const topY = 7.45 * p.scale;
+        const topZ = p.z + Math.cos(p.rot) * 0.12;
+        for (let k = 0; k < frondsPerPalm; k++) {
+          const tier = k < 7 ? 0 : 1;
+          const angle = p.rot + ((k % 7) / 7) * Math.PI * 2 + tier * 0.44;
+          const droop = tier === 0 ? -0.34 : 0.08;
+          dummy.position.set(topX, topY + tier * 0.22, topZ);
+          dummy.rotation.set(droop, angle, 0);
+          dummy.scale.set(p.scale * (tier === 0 ? 1.0 : 1.12), p.scale, p.scale * (tier === 0 ? 0.92 : 1.15));
+          dummy.updateMatrix();
+          palmFrondRef.current!.setMatrixAt(fi, dummy.matrix);
+          color.set(frondPalette[(k + i) % frondPalette.length]);
+          palmFrondRef.current!.setColorAt(fi, color);
+          fi++;
+        }
+      });
+      palmTrunkRef.current.instanceMatrix.needsUpdate = true;
+      palmFrondRef.current.instanceMatrix.needsUpdate = true;
+      if (palmFrondRef.current.instanceColor) palmFrondRef.current.instanceColor.needsUpdate = true;
+    }
+  }, [broadleafData, palmData]);
+
+  return (
+    <group name="landscape-trees">
+      <instancedMesh ref={trunkRef} args={[undefined, undefined, broadleafData.length]} castShadow receiveShadow>
+        <cylinderGeometry args={[0.18, 0.36, 4.1, 8]} />
+        <meshStandardMaterial color="#4e3b2a" roughness={0.96} />
+      </instancedMesh>
+
+      <instancedMesh
+        ref={canopyRef}
+        args={[undefined, undefined, broadleafData.length * tuftsPerTree]}
+        castShadow
+        receiveShadow
+      >
+        <icosahedronGeometry args={[1.68, 1]} />
+        <meshStandardMaterial color="#ffffff" roughness={0.92} />
+      </instancedMesh>
+
+      <instancedMesh ref={palmTrunkRef} args={[undefined, undefined, palmData.length]} castShadow>
+        <cylinderGeometry args={[0.14, 0.29, 7.6, 9]} />
+        <meshStandardMaterial color="#654d36" roughness={0.93} />
+      </instancedMesh>
+
+      <instancedMesh ref={palmFrondRef} args={[frondGeo, undefined, palmData.length * frondsPerPalm]} castShadow>
+        <meshStandardMaterial color="#ffffff" roughness={0.82} side={THREE.DoubleSide} />
+      </instancedMesh>
+    </group>
+  );
+}
+
+function DistantSkyline() {
+  const baseRef = useRef<THREE.InstancedMesh>(null);
+  const crownRef = useRef<THREE.InstancedMesh>(null);
+  const spireRef = useRef<THREE.InstancedMesh>(null);
+  const beaconRef = useRef<THREE.InstancedMesh>(null);
+  const matRef = useRef<THREE.MeshStandardMaterial>(null);
+  const beaconMatRef = useRef<THREE.MeshStandardMaterial>(null);
+  const todRef = useRef(createTimeOfDayState());
+  const { map, emissiveMap } = useMemo(() => getCityFacadeTextures(), []);
+
+  const towers = useMemo(() => {
+    const rand = makeSeededRandom(909);
+    const items: Array<{
+      x: number;
+      z: number;
+      w: number;
+      d: number;
+      h: number;
+      shade: number;
+      hasSpire: boolean;
+      hasCrown: boolean;
+    }> = [];
+    const count = 140;
+    for (let i = 0; i < count; i++) {
+      const angle = (i / count) * Math.PI * 2 + (rand() - 0.5) * 0.04;
+      const radius = 160 + rand() * 88;
+      const x = Math.cos(angle) * radius;
+      const z = Math.sin(angle) * radius;
+      const rearBoost = z < 0 ? 1.38 : 0.7;
+      const h = (16 + rand() * 58) * rearBoost;
+      items.push({
+        x,
+        z,
+        w: 6.0 + rand() * 10.5,
+        d: 6.0 + rand() * 10.5,
+        h,
+        shade: rand(),
+        hasCrown: rand() > 0.35,
+        hasSpire: h > 46 && rand() > 0.42,
+      });
+    }
+    return items;
+  }, []);
+
+  useEffect(() => {
+    const dummy = new THREE.Object3D();
+    const color = new THREE.Color();
+    if (!baseRef.current || !crownRef.current || !spireRef.current || !beaconRef.current) return;
+
+    let ci = 0;
+    let si = 0;
+    towers.forEach((b, i) => {
+      dummy.position.set(b.x, b.h * 0.5 - 0.5, b.z);
+      dummy.rotation.set(0, b.shade * Math.PI * 0.5, 0);
+      dummy.scale.set(b.w, b.h, b.d);
+      dummy.updateMatrix();
+      baseRef.current!.setMatrixAt(i, dummy.matrix);
+      color.set(b.shade > 0.65 ? '#b3bcc6' : b.shade > 0.35 ? '#97a3b0' : '#c0c8d0');
+      baseRef.current!.setColorAt(i, color);
+
+      if (b.hasCrown) {
+        dummy.position.set(b.x, b.h + 2.8, b.z);
+        dummy.scale.set(b.w * 0.66, 6.2, b.d * 0.66);
+        dummy.updateMatrix();
+        crownRef.current!.setMatrixAt(ci++, dummy.matrix);
+      }
+
+      if (b.hasSpire) {
+        const sy = b.hasCrown ? b.h + 11 : b.h + 7;
+        dummy.position.set(b.x, sy, b.z);
+        dummy.scale.set(0.45, 11, 0.45);
+        dummy.updateMatrix();
+        spireRef.current!.setMatrixAt(si, dummy.matrix);
+
+        dummy.position.set(b.x, sy + 5.8, b.z);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        beaconRef.current!.setMatrixAt(si, dummy.matrix);
+        si++;
+      }
+    });
+
+    crownRef.current.count = ci;
+    spireRef.current.count = si;
+    beaconRef.current.count = si;
+
+    baseRef.current.instanceMatrix.needsUpdate = true;
+    crownRef.current.instanceMatrix.needsUpdate = true;
+    spireRef.current.instanceMatrix.needsUpdate = true;
+    beaconRef.current.instanceMatrix.needsUpdate = true;
+    if (baseRef.current.instanceColor) baseRef.current.instanceColor.needsUpdate = true;
+  }, [towers]);
+
+  useFrame(({ clock }) => {
+    const tod = sampleTimeOfDay(useAppStore.getState().timeOfDay, todRef.current);
+    const glow = THREE.MathUtils.smoothstep(tod.nightFactor, 0.15, 0.9);
+    if (matRef.current) {
+      matRef.current.emissiveIntensity = THREE.MathUtils.lerp(0.03, 1.85, glow);
+    }
+    if (beaconMatRef.current) {
+      const blink = Math.sin(clock.getElapsedTime() * 2.2) > 0.25 ? 2.4 : 0.4;
+      beaconMatRef.current.emissiveIntensity = glow * blink;
+    }
+  });
+
+  return (
+    <group name="distant-skyline">
+      <instancedMesh ref={baseRef} args={[undefined, undefined, towers.length]}>
+        <boxGeometry args={[1, 1, 1]} />
+        <meshStandardMaterial
+          ref={matRef}
+          map={map}
+          emissiveMap={emissiveMap}
+          emissive="#ffd08a"
+          emissiveIntensity={0.04}
+          roughness={0.62}
+          metalness={0.28}
+          toneMapped={false}
+        />
+      </instancedMesh>
+      <instancedMesh ref={crownRef} args={[undefined, undefined, towers.length]}>
+        <boxGeometry args={[1, 1, 1]} />
+        <meshStandardMaterial color="#a4aeb8" roughness={0.55} metalness={0.35} />
+      </instancedMesh>
+      <instancedMesh ref={spireRef} args={[undefined, undefined, towers.length]}>
+        <cylinderGeometry args={[0.15, 0.6, 1, 6]} />
+        <meshStandardMaterial color="#838e99" roughness={0.4} metalness={0.6} />
+      </instancedMesh>
+      <instancedMesh ref={beaconRef} args={[undefined, undefined, towers.length]}>
+        <sphereGeometry args={[0.45, 6, 6]} />
+        <meshStandardMaterial
+          ref={beaconMatRef}
+          color="#ff5a4f"
+          emissive="#ff3b30"
+          emissiveIntensity={0}
+          toneMapped={false}
+        />
+      </instancedMesh>
+    </group>
+  );
+}
+
+function LandscapeLights() {
+  const postRef = useRef<THREE.InstancedMesh>(null);
+  const bulbRef = useRef<THREE.InstancedMesh>(null);
+  const bulbMatRef = useRef<THREE.MeshStandardMaterial>(null);
+  const todRef = useRef(createTimeOfDayState());
+
+  const positions = useMemo(() => {
+    const pts: Array<[number, number]> = [];
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * Math.PI * 2;
+      if (Math.abs(Math.sin(a) - 1) < 0.25 && Math.abs(Math.cos(a)) < 0.42) continue;
+      pts.push([-0.6 + Math.cos(a) * 19.3, 29 + Math.sin(a) * 19.3]);
+    }
+    for (let z = 52; z <= 94; z += 10.5) {
+      pts.push([-9.2, z]);
+      pts.push([8.0, z]);
+    }
+    return pts;
+  }, []);
+
+  useEffect(() => {
+    const dummy = new THREE.Object3D();
+    if (postRef.current && bulbRef.current) {
+      positions.forEach(([x, z], i) => {
+        dummy.position.set(x, 0.58, z);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        postRef.current!.setMatrixAt(i, dummy.matrix);
+
+        dummy.position.set(x, 1.2, z);
+        dummy.updateMatrix();
+        bulbRef.current!.setMatrixAt(i, dummy.matrix);
+      });
+      postRef.current.instanceMatrix.needsUpdate = true;
+      bulbRef.current.instanceMatrix.needsUpdate = true;
+    }
+  }, [positions]);
+
+  useFrame(() => {
+    if (!bulbMatRef.current) return;
+    const tod = sampleTimeOfDay(useAppStore.getState().timeOfDay, todRef.current);
+    const glow = THREE.MathUtils.smoothstep(tod.nightFactor, 0.15, 0.85);
+    bulbMatRef.current.emissiveIntensity = glow * 2.5;
+  });
+
+  return (
+    <group name="landscape-lights">
+      <instancedMesh ref={postRef} args={[undefined, undefined, positions.length]}>
+        <cylinderGeometry args={[0.09, 0.13, 1.16, 8]} />
+        <meshStandardMaterial color="#2b2621" roughness={0.55} metalness={0.58} />
+      </instancedMesh>
+      <instancedMesh ref={bulbRef} args={[undefined, undefined, positions.length]}>
+        <sphereGeometry args={[0.16, 8, 8]} />
+        <meshStandardMaterial
+          ref={bulbMatRef}
+          color="#ffe6ba"
+          emissive="#ffbd59"
+          emissiveIntensity={0}
+          toneMapped={false}
+        />
+      </instancedMesh>
+    </group>
+  );
+}
+
+export function Environment() {
+  const grassTex = useMemo(() => getGrassTexture(), []);
+  const asphaltTex = useMemo(() => getAsphaltTexture(), []);
+  const poolTileTex = useMemo(() => getPoolTileTexture(), []);
+
+  return (
+    <group name="site-environment">
+      {/* Deep rich natural olive/moss golf turf (NO neon pastel lime!) */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]} receiveShadow>
+        <circleGeometry args={[580, 72]} />
+        <meshStandardMaterial map={grassTex} color="#586e3e" roughness={0.97} />
+      </mesh>
+
+      <mesh rotation={[-Math.PI / 2, 0, 0.45]} position={[-42, 0.03, 18]} receiveShadow>
+        <circleGeometry args={[40, 44]} />
+        <meshStandardMaterial color="#4e6435" roughness={0.95} />
+      </mesh>
+      <mesh rotation={[-Math.PI / 2, 0, -0.3]} position={[46, 0.03, 12]} receiveShadow>
+        <circleGeometry args={[34, 40]} />
+        <meshStandardMaterial color="#526939" roughness={0.95} />
+      </mesh>
+
+      {[
+        [-38, 22, 6.5, 4.2, 0.5],
+        [-52, 6, 5.2, 3.6, -0.4],
+        [44, 24, 6.0, 3.8, 0.3],
+      ].map(([x, z, rx, rz, rot], i) => (
+        <group key={i} position={[x, 0.045, z]} rotation={[0, rot, 0]}>
+          <mesh rotation={[-Math.PI / 2, 0, 0]} scale={[rx, rz, 1]} receiveShadow>
+            <circleGeometry args={[1, 24]} />
+            <meshStandardMaterial color="#cfc3a5" roughness={0.98} />
+          </mesh>
+        </group>
+      ))}
+
+      <group position={[-48, 0.06, -26]}>
+        <mesh rotation={[-Math.PI / 2, 0, -0.25]} scale={[27, 17, 1]} receiveShadow>
+          <circleGeometry args={[1, 48]} />
+          <meshPhysicalMaterial
+            color="#22586b"
+            roughness={0.08}
+            metalness={0.3}
+            reflectivity={0.95}
+            clearcoat={0.85}
+          />
+        </mesh>
+        <mesh rotation={[-Math.PI / 2, 0, -0.25]} position={[0, -0.02, 0]} scale={[28.4, 18.2, 1]}>
+          <ringGeometry args={[0.93, 1.0, 48]} />
+          <meshStandardMaterial color="#b5aa8c" roughness={0.95} />
+        </mesh>
+      </group>
+
+      <mesh rotation={[-Math.PI / 2, 0, 0.2]} position={[52, 0.05, -38]} scale={[22, 13, 1]}>
+        <circleGeometry args={[1, 36]} />
+        <meshPhysicalMaterial color="#276073" roughness={0.1} metalness={0.28} />
+      </mesh>
+
+      <group name="arrival-road">
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-0.6, 0.04, 29]} receiveShadow>
+          <circleGeometry args={[17.8, 56]} />
+          <meshStandardMaterial map={asphaltTex} color="#3a3d42" roughness={0.93} />
+        </mesh>
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-0.6, 0.052, 29]}>
+          <ringGeometry args={[12.8, 13.0, 56]} />
+          <meshStandardMaterial color="#c9c2b4" roughness={0.9} transparent opacity={0.55} />
+        </mesh>
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-0.6, 0.06, 29]}>
+          <ringGeometry args={[17.6, 18.7, 56]} />
+          <meshStandardMaterial color="#ddd5c7" roughness={0.78} />
+        </mesh>
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-0.6, 0.038, 86]} receiveShadow>
+          <planeGeometry args={[14, 80]} />
+          <meshStandardMaterial map={asphaltTex} color="#3a3d42" roughness={0.93} />
+        </mesh>
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.032, 62]} receiveShadow>
+          <planeGeometry args={[320, 10]} />
+          <meshStandardMaterial map={asphaltTex} color="#383b40" roughness={0.94} />
+        </mesh>
+        {[-7.9, 6.7].map((cx) => (
+          <mesh key={cx} rotation={[-Math.PI / 2, 0, 0]} position={[cx, 0.055, 87]}>
+            <planeGeometry args={[0.7, 79]} />
+            <meshStandardMaterial color="#d8d0c2" roughness={0.85} />
+          </mesh>
+        ))}
+
+        {/* Wet mosaic-tiled turquoise fountain basin */}
+        <group position={[-0.6, 0, 29]}>
+          <mesh position={[0, 0.25, 0]} receiveShadow castShadow>
+            <cylinderGeometry args={[8.4, 8.65, 0.5, 48]} />
+            <meshStandardMaterial color="#e4ddd0" roughness={0.55} />
+          </mesh>
+          <mesh position={[0, 0.51, 0]} rotation={[Math.PI / 2, 0, 0]}>
+            <torusGeometry args={[7.85, 0.42, 12, 56]} />
+            <meshStandardMaterial color="#dfd6c7" roughness={0.48} />
+          </mesh>
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.505, 0]}>
+            <circleGeometry args={[7.5, 48]} />
+            <meshStandardMaterial
+              map={poolTileTex}
+              color="#22a2b5"
+              roughness={0.22}
+              metalness={0.14}
+            />
+          </mesh>
+          <mesh position={[0, 0.9, 0]} castShadow>
+            <cylinderGeometry args={[0.85, 1.38, 1.4, 28]} />
+            <meshStandardMaterial color="#d2c9ba" roughness={0.52} />
+          </mesh>
+        </group>
+
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-0.6, 0.05, 14]} receiveShadow>
+          <planeGeometry args={[35, 14]} />
+          <meshStandardMaterial color="#d6ccbc" roughness={0.75} />
+        </mesh>
+      </group>
+
+      <InstancedTrees />
+      <LandscapeLights />
+      <DistantSkyline />
+    </group>
+  );
+}
