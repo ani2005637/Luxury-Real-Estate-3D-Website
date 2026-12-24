@@ -1,0 +1,134 @@
+import { ArrowRight, ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { getUnitById } from '../../config/site';
+import { useAppStore } from '../../store/useAppStore';
+
+export function RoomTourUI() {
+  const viewMode = useAppStore((s) => s.viewMode);
+  const selectedFloorId = useAppStore((s) => s.selectedFloorId);
+  const activeRoomId = useAppStore((s) => s.activeRoomId);
+  const headingDeg = useAppStore((s) => s.roomHeadingDeg);
+  const enterRoom = useAppStore((s) => s.enterRoom);
+  const exitRoom = useAppStore((s) => s.exitRoom);
+  const stepRoom = useAppStore((s) => s.stepRoom);
+  const openBooking = useAppStore((s) => s.openBooking);
+
+  if (viewMode !== 'room') return null;
+
+  const unit = getUnitById(selectedFloorId);
+  const room = unit.rooms.find((r) => r.id === activeRoomId) ?? unit.rooms[0];
+
+  return (
+    <div className="pointer-events-none fixed inset-0 z-20 select-none">
+      {/* Top-left compass with degrees & unit context */}
+      <div className="pointer-events-auto fixed left-4 top-[72px] flex items-center gap-3 sm:left-6 xl:top-5">
+        <div className="glass-panel relative flex h-12 w-12 items-center justify-center rounded-full sm:h-14 sm:w-14">
+          <div
+            className="absolute inset-1.5 rounded-full border border-[#F2EDE3]/20"
+            style={{ transform: `rotate(${-headingDeg}deg)` }}
+          >
+            <span className="absolute left-1/2 top-0 h-2 w-[2px] -translate-x-1/2 -translate-y-0.5 rounded-full bg-[#C19A45]" />
+          </div>
+          <span className="text-[11px] font-semibold tabular-nums text-[#F2EDE3] sm:text-[12px]">
+            {headingDeg}°
+          </span>
+        </div>
+
+        <div className="hidden rounded-full bg-black/35 px-3 py-1 backdrop-blur-md sm:block">
+          <p className="label-micro text-[#F2EDE3]/80">
+            Inside {unit.unit}
+          </p>
+        </div>
+      </div>
+
+      {/* Top-right close (X) returning to floor cutaway */}
+      <button
+        type="button"
+        onClick={exitRoom}
+        aria-label="Exit room tour"
+        className="glass-panel pointer-events-auto fixed right-4 top-[72px] flex h-10 w-10 items-center justify-center rounded-full text-[#F2EDE3] transition-colors hover:border-[#C19A45]/60 hover:bg-[#17130F] sm:right-6 sm:top-5 sm:h-11 sm:w-11"
+      >
+        <X className="h-4 w-4 sm:h-5 sm:w-5" />
+      </button>
+
+      {/* Left & right room stepper arrows */}
+      {unit.rooms.length > 1 && (
+        <>
+          <button
+            type="button"
+            onClick={() => stepRoom(-1)}
+            aria-label="Previous room"
+            className="glass-panel pointer-events-auto fixed left-3 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full text-[#F2EDE3]/90 transition-all hover:scale-105 hover:border-[#C19A45]/60 sm:left-6 sm:h-11 sm:w-11"
+          >
+            <ChevronLeft className="h-5 w-5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => stepRoom(1)}
+            aria-label="Next room"
+            className="glass-panel pointer-events-auto fixed right-3 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full text-[#F2EDE3]/90 transition-all hover:scale-105 hover:border-[#C19A45]/60 sm:right-6 sm:h-11 sm:w-11"
+          >
+            <ChevronRight className="h-5 w-5" />
+          </button>
+        </>
+      )}
+
+      {/* Rich bottom dark gradient scrim for crisp serif & eyebrow contrast */}
+      <div className="pointer-events-none fixed inset-x-0 bottom-0 h-64 bg-gradient-to-t from-black/80 via-black/45 to-transparent" />
+
+      {/* Bottom: numbered room pills + large serif title + subtitle + CTA */}
+      <div className="pointer-events-none fixed inset-x-0 bottom-0 flex flex-col gap-3 px-4 pb-5 sm:px-8 sm:pb-7">
+        {/* Horizontal numbered room pills (scrollbar hidden) */}
+        <div className="no-scrollbar pointer-events-auto flex items-center gap-2 overflow-x-auto pb-1">
+          {unit.rooms.map((r) => {
+            const active = r.id === room.id;
+            return (
+              <button
+                key={r.id}
+                type="button"
+                onClick={() => enterRoom(r.id)}
+                className={`flex shrink-0 items-center gap-2 rounded-full border px-3.5 py-1.5 text-[11px] font-medium tracking-[0.02em] transition-all sm:text-[12px] ${
+                  active
+                    ? 'border-[#F2EDE3] bg-[#F2EDE3] text-[#14213D] shadow-lg'
+                    : 'glass-panel border-[#F2EDE3]/18 text-[#F2EDE3]/85 hover:border-[#C19A45]/60'
+                }`}
+              >
+                <span
+                  className={`text-[10px] font-semibold tabular-nums ${
+                    active ? 'text-[#C19A45]' : 'text-[#C19A45]/90'
+                  }`}
+                >
+                  {r.number}
+                </span>
+                <span>{r.name}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Title row + Book CTA */}
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="label-micro mb-1 text-[#C19A45]">
+              {unit.unit} · {unit.name} · Room {room.number}
+            </p>
+            <h1 className="font-serif text-[36px] font-normal leading-none text-[#F2EDE3] drop-shadow-md sm:text-[50px]">
+              {room.name}
+            </h1>
+            <p className="mt-1 text-[11px] uppercase tracking-[0.18em] text-[#F2EDE3]/75">
+              {room.subtitle}
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => openBooking(unit.id)}
+            className="pointer-events-auto flex items-center gap-2 rounded-full bg-[#F2EDE3] px-5 py-2.5 text-[12px] font-semibold tracking-[0.04em] text-[#14213D] shadow-[0_10px_24px_rgba(0,0,0,0.35)] transition-all hover:bg-white active:scale-[0.98]"
+          >
+            <span className="uppercase tracking-[0.12em]">Book a viewing</span>
+            <ArrowRight className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
