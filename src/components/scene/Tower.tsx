@@ -4,13 +4,14 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import {
   getFlutedWalnutTexture,
+  getLeafSprayTexture,
   getTravertineTexture,
   getWoodTexture,
 } from '../../utils/proceduralTextures';
 import { getUnitById, type ResidenceUnit } from '../../config/site';
 import { useAppStore } from '../../store/useAppStore';
 import { createTimeOfDayState, sampleTimeOfDay } from '../../utils/timeOfDay';
-import { FloorCutaway } from './FloorCutaway';
+import { FloorCutaway, NeighborRoofDeck } from './FloorCutaway';
 
 export const FLOOR_HEIGHT = 2.95;
 export const PODIUM_HEIGHT = 6.4;
@@ -20,7 +21,7 @@ export const NORTH_TOWER = {
   position: [-8.2, 0, -2.6] as [number, number, number],
   width: 6.2,
   radius: 5.8,
-  floors: 18,
+  floors: 17,
   rotation: 0.14,
 };
 
@@ -219,9 +220,11 @@ interface TowerVolumeProps {
     glass: THREE.MeshPhysicalMaterial;
     railing: THREE.MeshPhysicalMaterial;
     bronze: THREE.MeshStandardMaterial;
+    copperBronze: THREE.MeshStandardMaterial;
     darkCore: THREE.MeshStandardMaterial;
     windowGlow: THREE.MeshStandardMaterial;
     hoverGold: THREE.MeshStandardMaterial;
+    leafSpray: THREE.CanvasTexture;
   };
 }
 
@@ -269,7 +272,8 @@ function TowerVolume({
     const maxGlowFloor = cutawayActive ? Math.max(1, cutLevel - 1) : spec.floors;
     for (let f = 1; f <= maxGlowFloor; f++) {
       const y = PODIUM_HEIGHT + (f - 1) * FLOOR_HEIGHT + FLOOR_HEIGHT * 0.48;
-      const floorWarmth = 0.52 + rand() * 0.25;
+      // Rich warm interior glow across EVERY floor at night (natural tonal variation)
+      const floorWarmth = 0.86 + rand() * 0.14;
       geo.glowOffsets.forEach((g) => {
         if (rand() < floorWarmth) {
           list.push({
@@ -277,7 +281,7 @@ function TowerVolume({
             y,
             z: g.z,
             angle: g.angle,
-            width: g.width * (0.65 + rand() * 0.32),
+            width: g.width * (0.72 + rand() * 0.28),
             tint: rand(),
           });
         }
@@ -338,12 +342,38 @@ function TowerVolume({
                   key={idx}
                   position={[fin.x, FLOOR_HEIGHT * 0.52, fin.z]}
                   rotation={[0, fin.angle, 0]}
-                  material={idx % 4 === 0 ? materials.soffit : materials.bronze}
+                  material={idx % 4 === 0 ? materials.copperBronze : materials.bronze}
                   castShadow
                 >
-                  <boxGeometry args={[idx % 4 === 0 ? 0.38 : 0.14, FLOOR_HEIGHT - 0.24, 0.32]} />
+                  <boxGeometry args={[idx % 4 === 0 ? 0.3 : 0.16, FLOOR_HEIGHT - 0.18, idx % 4 === 0 ? 0.52 : 0.36]} />
                 </mesh>
               ) : null
+            )}
+            {/* Balcony greenery planters on alternating levels using alpha-cutout olive leaf sprays */}
+            {floorNum % 2 === 0 && (
+              <>
+                {geo.finOffsets
+                  .filter((_, i) => (i + floorNum) % 7 === 0)
+                  .map((p, idx) => (
+                    <group key={`plant-${idx}`} position={[p.x * 1.07, 0.58, p.z * 1.07]}>
+                      <mesh position={[0, -0.1, 0]} material={materials.bronze}>
+                        <boxGeometry args={[0.72, 0.34, 0.42]} />
+                      </mesh>
+                      {[0, 1.05, 2.1].map((ry, k) => (
+                        <mesh key={k} position={[0, 0.35, 0]} rotation={[0.1, ry, 0]}>
+                          <planeGeometry args={[1.15, 1.05]} />
+                          <meshStandardMaterial
+                            map={materials.leafSpray}
+                            color="#ffffff"
+                            alphaTest={0.35}
+                            side={THREE.DoubleSide}
+                            roughness={0.86}
+                          />
+                        </mesh>
+                      ))}
+                    </group>
+                  ))}
+              </>
             )}
           </>
         )}
@@ -372,12 +402,27 @@ function TowerVolume({
       </instancedMesh>
 
       {lowerFloors.map((floorNum) =>
-        renderFloor(floorNum, isSelectedVolume && floorNum === selectedUnit.level)
+        renderFloor(
+          floorNum,
+          (isSelectedVolume && floorNum === selectedUnit.level) ||
+            (cutawayActive && !isSelectedVolume && floorNum === cutLevel)
+        )
       )}
 
       {isSelectedVolume && (
         <group position={[0, PODIUM_HEIGHT + (selectedUnit.level - 1) * FLOOR_HEIGHT + 0.34, 0]}>
           <FloorCutaway unit={selectedUnit} halfStraight={spec.width} radius={spec.radius} />
+        </group>
+      )}
+
+      {/* Detailed neighboring tower roof with rectangular turquoise pool on Penthouse view (matches 05_39s!) */}
+      {cutawayActive && !isSelectedVolume && (
+        <group position={[0, PODIUM_HEIGHT + (cutLevel - 1) * FLOOR_HEIGHT, 0]}>
+          <NeighborRoofDeck
+            halfStraight={spec.width}
+            radius={spec.radius}
+            showPool={selectedUnit.category === 'penthouse'}
+          />
         </group>
       )}
 
@@ -452,25 +497,40 @@ function PorteCochereEntrance({
     glassLight: THREE.MeshPhysicalMaterial;
     flutedWood: THREE.MeshStandardMaterial;
     podiumStone: THREE.MeshStandardMaterial;
+    leafSpray: THREE.CanvasTexture;
   };
 }) {
   const canopyGeo = useMemo(() => {
-    const g = new THREE.ExtrudeGeometry(createRoundedRectShape(22.5, 9.6, 3.2), {
+    const g = new THREE.ExtrudeGeometry(createRoundedRectShape(23.5, 10.2, 3.4), {
       depth: 0.68,
       bevelEnabled: true,
       bevelThickness: 0.08,
       bevelSize: 0.1,
       bevelSegments: 3,
-      curveSegments: 24,
+      curveSegments: 28,
     });
     g.rotateX(Math.PI / 2);
     return g;
   }, []);
 
-  // Starry recessed ceiling downlights matching Image 3
+  // Crisp glowing warm LED rim line wrapping the rounded canopy underside edge
+  const canopyRimGeo = useMemo(() => {
+    const outer = createRoundedRectShape(23.1, 9.8, 3.25);
+    const inner = createRoundedRectShape(22.5, 9.2, 2.95);
+    outer.holes.push(inner);
+    const g = new THREE.ExtrudeGeometry(outer, {
+      depth: 0.08,
+      bevelEnabled: false,
+      curveSegments: 28,
+    });
+    g.rotateX(Math.PI / 2);
+    return g;
+  }, []);
+
+  // Clean recessed warm-white downlight rows matching the original Entrance shot
   const downlights = useMemo(() => {
     const pts: Array<[number, number]> = [];
-    for (let x = -8.5; x <= 8.5; x += 3.4) {
+    for (let x = -9.6; x <= 9.6; x += 3.2) {
       for (let z = -3.0; z <= 3.0; z += 2.0) {
         pts.push([x, z]);
       }
@@ -480,23 +540,33 @@ function PorteCochereEntrance({
 
   return (
     <group>
-      {/* Rounded cantilevered brushed-bronze canopy */}
-      <group position={[-0.6, 5.45, 14.2]}>
+      {/* Rounded cantilevered brushed-bronze mushroom canopy */}
+      <group position={[-0.6, 5.45, 14.3]}>
         <mesh geometry={canopyGeo} material={materials.copperBronze} castShadow receiveShadow />
-        {/* Recessed dark walnut soffit plate beneath canopy */}
-        <mesh position={[0, -0.71, 0]} material={materials.soffit}>
-          <boxGeometry args={[19.8, 0.08, 7.6]} />
+        {/* Deep dark walnut espresso soffit underside (neutral bounce, zero green tint) */}
+        <mesh position={[0, -0.71, 0]}>
+          <boxGeometry args={[21.4, 0.09, 8.6]} />
+          <meshStandardMaterial color="#261810" roughness={0.94} metalness={0.0} envMapIntensity={0.08} />
         </mesh>
-        {/* Warm recessed ceiling downlights */}
+        {/* Continuous warm glowing golden LED edge strip around canopy rim */}
+        <mesh geometry={canopyRimGeo} position={[0, -0.7, 0]}>
+          <meshStandardMaterial
+            color="#fff0d1"
+            emissive="#ffca7a"
+            emissiveIntensity={1.55}
+            toneMapped={false}
+          />
+        </mesh>
+        {/* Sleek small recessed ceiling downlights */}
         {downlights.map(([lx, lz], i) => (
-          <mesh key={i} position={[lx, -0.76, lz]} material={materials.canopyLight}>
-            <cylinderGeometry args={[0.14, 0.14, 0.04, 12]} />
+          <mesh key={i} position={[lx, -0.765, lz]} material={materials.canopyLight}>
+            <cylinderGeometry args={[0.11, 0.11, 0.03, 14]} />
           </mesh>
         ))}
         {/* Sleek sculptural bronze support columns */}
-        {[-8.4, 8.4].map((cx) => (
-          <mesh key={cx} position={[cx, -3.05, 3.1]} material={materials.copperBronze} castShadow>
-            <cylinderGeometry args={[0.3, 0.34, 5.45, 20]} />
+        {[-8.8, 8.8].map((cx) => (
+          <mesh key={cx} position={[cx, -3.05, 3.2]} material={materials.copperBronze} castShadow>
+            <cylinderGeometry args={[0.26, 0.3, 5.45, 24]} />
           </mesh>
         ))}
       </group>
@@ -551,7 +621,7 @@ function PorteCochereEntrance({
         </mesh>
       </group>
 
-      {/* Signature square white stone planter with sculptural branching olive tree (Image 2!) */}
+      {/* Signature square white stone planter with textured olive leaf spray tree */}
       <group position={[-12.5, 0, 20.5]}>
         <mesh position={[0, 0.48, 0]} material={materials.podiumStone} castShadow receiveShadow>
           <boxGeometry args={[2.5, 0.96, 2.5]} />
@@ -560,14 +630,27 @@ function PorteCochereEntrance({
           <cylinderGeometry args={[0.14, 0.24, 1.8, 8]} />
           <meshStandardMaterial color="#584634" roughness={0.94} />
         </mesh>
+        <mesh position={[0.35, 2.15, 0.1]} rotation={[0.2, 0.3, -0.55]} castShadow>
+          <cylinderGeometry args={[0.06, 0.1, 1.0, 6]} />
+          <meshStandardMaterial color="#584634" roughness={0.94} />
+        </mesh>
         {[
-          [0, 2.65, 0, 0.95, '#465830'],
-          [0.65, 2.45, 0.3, 0.65, '#596b3b'],
-          [-0.6, 2.4, -0.25, 0.72, '#3c4d28'],
-        ].map(([x, y, z, r, c], idx) => (
-          <mesh key={idx} position={[x as number, y as number, z as number]} castShadow>
-            <icosahedronGeometry args={[r as number, 2]} />
-            <meshStandardMaterial color={c as string} roughness={0.88} />
+          [0, 2.8, 0, 0, 0.1, 2.4],
+          [0, 2.8, 0, 1.05, -0.1, 2.3],
+          [0, 2.85, 0, 2.1, 0.15, 2.25],
+          [0.55, 2.55, 0.25, 0.6, 0.25, 1.9],
+          [-0.55, 2.55, -0.25, 1.5, -0.2, 1.95],
+          [0, 3.15, 0, 0.4, 0.85, 2.0],
+        ].map(([x, y, z, ry, rx, sz], idx) => (
+          <mesh key={idx} position={[x, y, z]} rotation={[rx, ry, 0]}>
+            <planeGeometry args={[sz, sz]} />
+            <meshStandardMaterial
+              map={materials.leafSpray}
+              color="#ffffff"
+              alphaTest={0.35}
+              side={THREE.DoubleSide}
+              roughness={0.86}
+            />
           </mesh>
         ))}
       </group>
@@ -580,70 +663,73 @@ export function Tower() {
     const woodTex = getWoodTexture();
     const flutedTex = getFlutedWalnutTexture();
     const travTex = getTravertineTexture();
+    const leafSpray = getLeafSprayTexture();
 
     return {
+      leafSpray,
       slab: new THREE.MeshStandardMaterial({
         map: travTex,
-        color: '#f2ece2',
-        roughness: 0.44,
+        color: '#F1E9DA',
+        roughness: 0.42,
         metalness: 0.04,
       }),
       soffit: new THREE.MeshStandardMaterial({
         map: woodTex,
-        color: '#6b472b',
-        roughness: 0.66,
+        color: '#8A5434',
+        roughness: 0.58,
       }),
       flutedWood: new THREE.MeshStandardMaterial({
         map: flutedTex,
-        color: '#9c683d',
-        roughness: 0.52,
-        metalness: 0.22,
+        color: '#9c6239',
+        roughness: 0.5,
+        metalness: 0.18,
       }),
       copperBronze: new THREE.MeshStandardMaterial({
-        color: '#9a6e42',
-        roughness: 0.36,
+        color: '#B97A45',
+        roughness: 0.32,
         metalness: 0.62,
       }),
       glass: new THREE.MeshPhysicalMaterial({
-        color: '#3f5666',
-        roughness: 0.14,
-        metalness: 0.44,
-        reflectivity: 0.92,
-        envMapIntensity: 1.35,
-        clearcoat: 0.65,
+        color: '#4e83b0',
+        roughness: 0.1,
+        metalness: 0.48,
+        reflectivity: 0.96,
+        envMapIntensity: 1.55,
+        clearcoat: 0.85,
+        clearcoatRoughness: 0.08,
       }),
       glassLight: new THREE.MeshPhysicalMaterial({
-        color: '#c7dce6',
+        color: '#cbe3f5',
         transparent: true,
-        opacity: 0.34,
+        opacity: 0.3,
         roughness: 0.08,
         metalness: 0.15,
       }),
       railing: new THREE.MeshPhysicalMaterial({
-        color: '#9db4c0',
+        color: '#a3c9df',
         transparent: true,
         opacity: 0.38,
-        roughness: 0.12,
+        roughness: 0.1,
       }),
       bronze: new THREE.MeshStandardMaterial({
-        color: '#383027',
-        roughness: 0.45,
+        color: '#6e4c30',
+        roughness: 0.42,
         metalness: 0.72,
       }),
       darkCore: new THREE.MeshStandardMaterial({
-        color: '#26221e',
-        roughness: 0.76,
+        color: '#3f3830',
+        roughness: 0.72,
       }),
       podiumStone: new THREE.MeshStandardMaterial({
         map: travTex,
-        color: '#dfd6c7',
-        roughness: 0.6,
+        color: '#F1E9DA',
+        roughness: 0.56,
       }),
       lobbyGlow: new THREE.MeshStandardMaterial({
-        color: '#ffe0a8',
-        emissive: '#f5a84b',
-        emissiveIntensity: 0.42,
-        roughness: 0.3,
+        color: '#ffe3b3',
+        emissive: '#FFC777',
+        emissiveIntensity: 0.65,
+        roughness: 0.28,
         toneMapped: false,
       }),
       windowGlow: new THREE.MeshStandardMaterial({
@@ -693,13 +779,13 @@ export function Tower() {
   useFrame(() => {
     const tod = sampleTimeOfDay(useAppStore.getState().timeOfDay, todRef.current);
     const glowFactor = THREE.MathUtils.smoothstep(tod.nightFactor, 0.12, 0.88);
-    materials.windowGlow.emissiveIntensity = glowFactor * 1.45;
-    materials.windowGlow.opacity = glowFactor * 0.78;
+    materials.windowGlow.emissiveIntensity = glowFactor * 1.75;
+    materials.windowGlow.opacity = glowFactor * 0.9;
     materials.windowGlow.visible = glowFactor > 0.01;
 
     // Warm crisp balcony edge rim LEDs glowing softly across both towers at dusk/night!
-    materials.balconyLed.emissiveIntensity = glowFactor * 1.65;
-    materials.balconyLed.opacity = glowFactor * 0.92;
+    materials.balconyLed.emissiveIntensity = glowFactor * 1.95;
+    materials.balconyLed.opacity = glowFactor * 0.95;
     materials.balconyLed.visible = glowFactor > 0.02;
 
     materials.lobbyGlow.emissiveIntensity = THREE.MathUtils.lerp(0.32, 1.55, glowFactor);
@@ -715,27 +801,123 @@ export function Tower() {
   return (
     <group name="luxury-twin-tower">
       <group name="tower-podium">
-        <mesh position={[-0.6, PODIUM_HEIGHT * 0.5, 0.2]} material={materials.podiumStone} castShadow receiveShadow>
-          <boxGeometry args={[36, PODIUM_HEIGHT, 20]} />
+        {/* Wider podium left, right & rear wings enclosing a real recessed double-height lobby */}
+        <mesh position={[-18.8, PODIUM_HEIGHT * 0.5, 0.2]} material={materials.podiumStone} castShadow receiveShadow>
+          <boxGeometry args={[12.8, PODIUM_HEIGHT, 22]} />
+        </mesh>
+        <mesh position={[17.6, PODIUM_HEIGHT * 0.5, 0.2]} material={materials.podiumStone} castShadow receiveShadow>
+          <boxGeometry args={[12.8, PODIUM_HEIGHT, 22]} />
+        </mesh>
+        <mesh position={[-0.6, PODIUM_HEIGHT * 0.5, -3.2]} material={materials.podiumStone} castShadow receiveShadow>
+          <boxGeometry args={[24.4, PODIUM_HEIGHT, 15.2]} />
         </mesh>
         <mesh position={[-0.6, PODIUM_HEIGHT - 0.85, 0.2]} material={materials.flutedWood} castShadow receiveShadow>
-          <boxGeometry args={[36.8, 1.55, 20.8]} />
+          <boxGeometry args={[49.8, 1.55, 22.8]} />
         </mesh>
         <mesh position={[-0.6, PODIUM_HEIGHT + 0.12, 0.2]} material={materials.slab} castShadow receiveShadow>
-          <boxGeometry args={[37.8, 0.46, 21.8]} />
+          <boxGeometry args={[51.2, 0.46, 23.8]} />
         </mesh>
+        {/* Podium rooftop greenery border */}
+        {[-21, -17, 16, 20].map((px) => (
+          <group key={px} position={[px, PODIUM_HEIGHT + 0.55, 10.6]}>
+            <mesh material={materials.bronze}>
+              <boxGeometry args={[2.8, 0.48, 1.1]} />
+            </mesh>
+            {[0, 1.0, 2.0].map((ry, k) => (
+              <mesh key={k} position={[(k - 1) * 0.85, 0.72, 0]} rotation={[0.12, ry, 0]}>
+                <planeGeometry args={[1.6, 1.35]} />
+                <meshStandardMaterial
+                  map={materials.leafSpray}
+                  color="#ffffff"
+                  alphaTest={0.35}
+                  side={THREE.DoubleSide}
+                  roughness={0.86}
+                />
+              </mesh>
+            ))}
+          </group>
+        ))}
 
-        {/* Double-height glowing bronze-mullioned lobby glass */}
-        <mesh position={[-0.6, 2.55, 10.18]} material={materials.lobbyGlow}>
-          <boxGeometry args={[24, 5.0, 0.16]} />
-        </mesh>
-        {/* Interior silhouette reception desk & sculptural rings */}
-        <mesh position={[-6.5, 1.0, 9.85]} material={materials.flutedWood}>
-          <boxGeometry args={[5.2, 1.2, 0.35]} />
+        {/* True recessed double-height furnished lobby visible through floor-to-ceiling glass */}
+        <group name="furnished-lobby" position={[-0.6, 0, 7.0]}>
+          {/* Cream marble lobby floor */}
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.08, 0]} receiveShadow>
+            <planeGeometry args={[24.2, 6.4]} />
+            <meshStandardMaterial color="#f2ebe0" roughness={0.22} metalness={0.05} />
+          </mesh>
+          {/* Warm glowing fluted walnut & travertine back feature wall (in front of rear stone block z=+4.4!) */}
+          <mesh position={[0, 2.55, -2.35]} material={materials.flutedWood}>
+            <boxGeometry args={[24.2, 5.1, 0.22]} />
+          </mesh>
+          <mesh position={[0, 2.6, -2.2]} material={materials.lobbyGlow}>
+            <boxGeometry args={[8.5, 3.2, 0.06]} />
+          </mesh>
+          {/* Curved-front concierge reception desk */}
+          <mesh position={[0, 0.6, -1.0]} material={materials.podiumStone} castShadow>
+            <boxGeometry args={[5.4, 1.12, 1.0]} />
+          </mesh>
+          <mesh position={[0, 1.18, -1.0]} material={materials.copperBronze}>
+            <boxGeometry args={[5.55, 0.08, 1.12]} />
+          </mesh>
+          {/* Lobby lounge seating clusters (left & right) */}
+          {[-7.4, 7.4].map((lx) => (
+            <group key={lx} position={[lx, 0, -0.3]}>
+              <mesh position={[0, 0.26, 0]} material={materials.podiumStone}>
+                <cylinderGeometry args={[0.92, 0.85, 0.38, 22]} />
+              </mesh>
+              {[-1.5, 1.5].map((cx) => (
+                <group key={cx} position={[cx, 0, 0.2]}>
+                  <mesh position={[0, 0.32, 0]} material={materials.slab}>
+                    <boxGeometry args={[0.95, 0.42, 0.88]} />
+                  </mesh>
+                  <mesh position={[0, 0.62, -0.32]} material={materials.copperBronze}>
+                    <boxGeometry args={[0.95, 0.42, 0.2]} />
+                  </mesh>
+                </group>
+              ))}
+              {/* Indoor lobby planters with textured alpha-cutout olive foliage */}
+              <mesh position={[lx < 0 ? -2.8 : 2.8, 0.45, -1.2]} material={materials.bronze}>
+                <cylinderGeometry args={[0.36, 0.28, 0.84, 16]} />
+              </mesh>
+              {[0, 1.05, 2.1].map((ry, k) => (
+                <mesh key={k} position={[lx < 0 ? -2.8 : 2.8, 1.38, -1.2]} rotation={[0.12, ry, 0]}>
+                  <planeGeometry args={[1.45, 1.45]} />
+                  <meshStandardMaterial
+                    map={materials.leafSpray}
+                    color="#ffffff"
+                    alphaTest={0.35}
+                    side={THREE.DoubleSide}
+                    roughness={0.86}
+                  />
+                </mesh>
+              ))}
+            </group>
+          ))}
+          {/* Glowing brass ring chandeliers suspended inside the lobby */}
+          {[-6.5, 0, 6.5].map((cx) => (
+            <mesh key={cx} position={[cx, 4.15, 0.2]} rotation={[Math.PI / 2, 0, 0]} material={materials.canopyLight}>
+              <torusGeometry args={[1.35, 0.055, 8, 32]} />
+            </mesh>
+          ))}
+          <pointLight position={[0, 3.8, 0.5]} intensity={24} distance={20} color="#FFC777" />
+          <pointLight position={[-7.5, 3.6, 0.4]} intensity={14} distance={15} color="#ffd592" />
+          <pointLight position={[7.5, 3.6, 0.4]} intensity={14} distance={15} color="#ffd592" />
+        </group>
+
+        {/* Clear floor-to-ceiling bronze-mullioned front glass curtain wall */}
+        <mesh position={[-0.6, 2.55, 10.22]}>
+          <boxGeometry args={[24, 5.05, 0.08]} />
+          <meshPhysicalMaterial
+            color="#d8ebfa"
+            transparent
+            opacity={0.18}
+            roughness={0.06}
+            metalness={0.22}
+          />
         </mesh>
         {[-12, -9, -6, -3, 0, 3, 6, 9, 12].map((x) => (
           <mesh key={x} position={[x - 0.6, 2.6, 10.34]} material={materials.bronze} castShadow>
-            <boxGeometry args={[0.18, 5.15, 0.22]} />
+            <boxGeometry args={[0.16, 5.15, 0.22]} />
           </mesh>
         ))}
 

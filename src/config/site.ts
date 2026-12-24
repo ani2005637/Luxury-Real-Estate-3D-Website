@@ -38,11 +38,13 @@ export interface ResidenceUnit {
 }
 
 export interface ArrivalSpot {
-  id: 'entrance' | 'fountain' | 'gardens';
+  id: 'entrance' | 'fountain' | 'porte-cochere';
   label: string;
   subtitle: string;
   cameraPosition: [number, number, number];
   cameraTarget: [number, number, number];
+  mobileCameraPosition: [number, number, number];
+  mobileCameraTarget: [number, number, number];
 }
 
 export const SITE_CONFIG = {
@@ -66,6 +68,154 @@ export const SITE_CONFIG = {
   arrivalTitle: 'Arrival',
 } as const;
 
+function buildResidenceRooms(floorId: string, livingSubtitle: string): RoomData[] {
+  const p = floorId.toLowerCase();
+  return [
+    {
+      id: `${p}-living`,
+      number: '01',
+      name: 'Living room',
+      subtitle: livingSubtitle,
+      floorId,
+      cameraPosition: [0, 1.62, 2.8],
+      defaultYaw: 0.06,
+      defaultPitch: -0.04,
+      accentColor: '#C86D3B',
+      hotspots: [
+        { id: `hs-${p}-lv-mb`, targetRoomId: `${p}-master`, label: 'Master bedroom', position: [2.25, 1.42, -2.1] },
+        { id: `hs-${p}-lv-kd`, targetRoomId: `${p}-kitchen`, label: 'Kitchen & dining', position: [-2.15, 1.42, -2.1] },
+      ],
+    },
+    {
+      id: `${p}-master`,
+      number: '02',
+      name: 'Master bedroom',
+      subtitle: 'Onyx feature wall · Corner view',
+      floorId,
+      cameraPosition: [0, 1.6, 2.6],
+      defaultYaw: 0.12,
+      defaultPitch: -0.04,
+      accentColor: '#2E7D6F',
+      hotspots: [
+        { id: `hs-${p}-mb-lv`, targetRoomId: `${p}-living`, label: 'Living room', position: [-2.1, 1.4, -2.0] },
+        { id: `hs-${p}-mb-sb`, targetRoomId: `${p}-spa`, label: 'Spa bath', position: [2.1, 1.4, -2.2] },
+      ],
+    },
+    {
+      id: `${p}-kitchen`,
+      number: '03',
+      name: 'Kitchen & dining',
+      subtitle: 'Calacatta island · Walnut joinery',
+      floorId,
+      cameraPosition: [0, 1.62, 2.6],
+      defaultYaw: -0.08,
+      defaultPitch: -0.04,
+      accentColor: '#C19A45',
+      hotspots: [
+        { id: `hs-${p}-kd-lv`, targetRoomId: `${p}-living`, label: 'Living room', position: [2.15, 1.4, -1.9] },
+        { id: `hs-${p}-kd-gs`, targetRoomId: `${p}-guest`, label: 'Guest suite', position: [-2.1, 1.4, -2.2] },
+      ],
+    },
+    {
+      id: `${p}-guest`,
+      number: '04',
+      name: 'Guest suite',
+      subtitle: 'Private retreat · Park outlook',
+      floorId,
+      cameraPosition: [0, 1.6, 2.5],
+      defaultYaw: 0.05,
+      defaultPitch: -0.04,
+      accentColor: '#B57A4A',
+      hotspots: [
+        { id: `hs-${p}-gs-kd`, targetRoomId: `${p}-kitchen`, label: 'Kitchen & dining', position: [-2.05, 1.4, -1.9] },
+        { id: `hs-${p}-gs-sb`, targetRoomId: `${p}-spa`, label: 'Spa bath', position: [2.05, 1.4, -1.9] },
+      ],
+    },
+    {
+      id: `${p}-spa`,
+      number: '05',
+      name: 'Spa bath',
+      subtitle: 'Veined marble · Double vanity',
+      floorId,
+      cameraPosition: [0, 1.58, 2.4],
+      defaultYaw: 0,
+      defaultPitch: -0.03,
+      accentColor: '#C19A45',
+      hotspots: [
+        { id: `hs-${p}-sb-mb`, targetRoomId: `${p}-master`, label: 'Master bedroom', position: [-2.0, 1.42, -2.1] },
+        { id: `hs-${p}-sb-lv`, targetRoomId: `${p}-living`, label: 'Living room', position: [2.1, 1.42, -2.6] },
+      ],
+    },
+  ];
+}
+
+function buildPenthouseRooms(floorId: string): RoomData[] {
+  const p = floorId.toLowerCase();
+  return [
+    {
+      id: `${p}-grand-salon`,
+      number: '01',
+      name: 'Grand salon',
+      subtitle: 'Sculptural salon · Horizon table',
+      floorId,
+      cameraPosition: [0, 1.65, 2.8],
+      defaultYaw: 0,
+      defaultPitch: -0.05,
+      accentColor: '#C86D3B',
+      hotspots: [
+        { id: `hs-${p}-gs-ss`, targetRoomId: `${p}-sky-spa`, label: 'Sky spa', position: [2.25, 1.4, -1.9] },
+        { id: `hs-${p}-gs-dg`, targetRoomId: `${p}-dining`, label: 'Dining gallery', position: [-2.15, 1.4, -1.8] },
+        { id: `hs-${p}-gs-ps`, targetRoomId: `${p}-suite`, label: 'Private suite', position: [0.1, 1.45, -3.6] },
+      ],
+    },
+    {
+      id: `${p}-sky-spa`,
+      number: '02',
+      name: 'Sky spa',
+      subtitle: 'Private pool · Horizon deck',
+      floorId,
+      cameraPosition: [0, 1.65, 2.6],
+      defaultYaw: 0.15,
+      defaultPitch: -0.06,
+      accentColor: '#3B9A9C',
+      hotspots: [
+        { id: `hs-${p}-ss-gs`, targetRoomId: `${p}-grand-salon`, label: 'Grand salon', position: [-2.1, 1.4, -1.7] },
+        { id: `hs-${p}-ss-ps`, targetRoomId: `${p}-suite`, label: 'Private suite', position: [2.05, 1.4, -2.0] },
+      ],
+    },
+    {
+      id: `${p}-dining`,
+      number: '03',
+      name: 'Dining gallery',
+      subtitle: 'Sculptural marble · Private dining',
+      floorId,
+      cameraPosition: [0, 1.62, 2.7],
+      defaultYaw: -0.1,
+      defaultPitch: -0.04,
+      accentColor: '#D4733D',
+      hotspots: [
+        { id: `hs-${p}-dg-gs`, targetRoomId: `${p}-grand-salon`, label: 'Grand salon', position: [2.1, 1.4, -1.7] },
+        { id: `hs-${p}-dg-ps`, targetRoomId: `${p}-suite`, label: 'Private suite', position: [-2.0, 1.4, -2.2] },
+      ],
+    },
+    {
+      id: `${p}-suite`,
+      number: '04',
+      name: 'Private suite',
+      subtitle: 'Corner sanctuary · Walk-in dressing',
+      floorId,
+      cameraPosition: [0, 1.6, 2.6],
+      defaultYaw: 0.08,
+      defaultPitch: -0.04,
+      accentColor: '#C19A45',
+      hotspots: [
+        { id: `hs-${p}-ps-gs`, targetRoomId: `${p}-grand-salon`, label: 'Grand salon', position: [-2.0, 1.4, -1.9] },
+        { id: `hs-${p}-ps-ss`, targetRoomId: `${p}-sky-spa`, label: 'Sky spa', position: [2.1, 1.4, -1.8] },
+      ],
+    },
+  ];
+}
+
 export const RESIDENCE_UNITS: ResidenceUnit[] = [
   {
     id: 'PH20',
@@ -81,69 +231,7 @@ export const RESIDENCE_UNITS: ResidenceUnit[] = [
     status: 'available',
     hasPool: true,
     summary: 'Full-floor crown penthouse with panoramic wraparound terrace and private sky pool.',
-    rooms: [
-      {
-        id: 'ph20-grand-salon',
-        number: '01',
-        name: 'Grand salon',
-        subtitle: 'Sculptural salon · Horizon table',
-        floorId: 'PH20',
-        cameraPosition: [0, 1.65, 2.8],
-        defaultYaw: 0,
-        defaultPitch: -0.05,
-        accentColor: '#C86D3B',
-        hotspots: [
-          { id: 'hs-gs-ss', targetRoomId: 'ph20-sky-spa', label: 'Sky spa', position: [2.25, 1.4, -1.9] },
-          { id: 'hs-gs-dg', targetRoomId: 'ph20-dining', label: 'Dining gallery', position: [-2.15, 1.4, -1.8] },
-          { id: 'hs-gs-ps', targetRoomId: 'ph20-suite', label: 'Private suite', position: [0.1, 1.45, -3.6] },
-        ],
-      },
-      {
-        id: 'ph20-sky-spa',
-        number: '02',
-        name: 'Sky spa',
-        subtitle: 'Private pool · Horizon deck',
-        floorId: 'PH20',
-        cameraPosition: [0, 1.65, 2.6],
-        defaultYaw: 0.15,
-        defaultPitch: -0.06,
-        accentColor: '#3B9A9C',
-        hotspots: [
-          { id: 'hs-ss-gs', targetRoomId: 'ph20-grand-salon', label: 'Grand salon', position: [-2.1, 1.4, -1.7] },
-          { id: 'hs-ss-ps', targetRoomId: 'ph20-suite', label: 'Private suite', position: [2.05, 1.4, -2.0] },
-        ],
-      },
-      {
-        id: 'ph20-dining',
-        number: '03',
-        name: 'Dining gallery',
-        subtitle: 'Sculptural marble · Twelve seats',
-        floorId: 'PH20',
-        cameraPosition: [0, 1.62, 2.7],
-        defaultYaw: -0.1,
-        defaultPitch: -0.04,
-        accentColor: '#D4733D',
-        hotspots: [
-          { id: 'hs-dg-gs', targetRoomId: 'ph20-grand-salon', label: 'Grand salon', position: [2.1, 1.4, -1.7] },
-          { id: 'hs-dg-ps', targetRoomId: 'ph20-suite', label: 'Private suite', position: [-2.0, 1.4, -2.2] },
-        ],
-      },
-      {
-        id: 'ph20-suite',
-        number: '04',
-        name: 'Private suite',
-        subtitle: 'Corner sanctuary · Walk-in dressing',
-        floorId: 'PH20',
-        cameraPosition: [0, 1.6, 2.6],
-        defaultYaw: 0.08,
-        defaultPitch: -0.04,
-        accentColor: '#C19A45',
-        hotspots: [
-          { id: 'hs-ps-gs', targetRoomId: 'ph20-grand-salon', label: 'Grand salon', position: [-2.0, 1.4, -1.9] },
-          { id: 'hs-ps-ss', targetRoomId: 'ph20-sky-spa', label: 'Sky spa', position: [2.1, 1.4, -1.8] },
-        ],
-      },
-    ],
+    rooms: buildPenthouseRooms('PH20'),
   },
   {
     id: 'PH19',
@@ -159,36 +247,7 @@ export const RESIDENCE_UNITS: ResidenceUnit[] = [
     status: 'reserved',
     hasPool: true,
     summary: 'Elevated sky residence with double-height corner lounge and west-facing terrace.',
-    rooms: [
-      {
-        id: 'ph19-salon',
-        number: '01',
-        name: 'Grand salon',
-        subtitle: 'Panoramic corner living',
-        floorId: 'PH19',
-        cameraPosition: [0, 1.65, 2.8],
-        defaultYaw: 0,
-        defaultPitch: -0.05,
-        accentColor: '#C86D3B',
-        hotspots: [
-          { id: 'hs-ph19-spa', targetRoomId: 'ph19-spa', label: 'Sky spa', position: [3.6, 1.35, -1.5] },
-        ],
-      },
-      {
-        id: 'ph19-spa',
-        number: '02',
-        name: 'Sky spa',
-        subtitle: 'Heated terrace plunge',
-        floorId: 'PH19',
-        cameraPosition: [0, 1.65, 2.6],
-        defaultYaw: 0,
-        defaultPitch: -0.06,
-        accentColor: '#3B9A9C',
-        hotspots: [
-          { id: 'hs-ph19-back', targetRoomId: 'ph19-salon', label: 'Grand salon', position: [-3.5, 1.35, -1.2] },
-        ],
-      },
-    ],
+    rooms: buildPenthouseRooms('PH19'),
   },
   {
     id: '16A',
@@ -203,20 +262,7 @@ export const RESIDENCE_UNITS: ResidenceUnit[] = [
     heightMeters: 49,
     status: 'available',
     summary: 'Expansive north-tower residence framing uninterrupted park and skyline views.',
-    rooms: [
-      {
-        id: '16a-living',
-        number: '01',
-        name: 'Living room',
-        subtitle: 'Curved skyline glazing',
-        floorId: '16A',
-        cameraPosition: [0, 1.62, 2.7],
-        defaultYaw: 0,
-        defaultPitch: -0.05,
-        accentColor: '#C86D3B',
-        hotspots: [],
-      },
-    ],
+    rooms: buildResidenceRooms('16A', 'Curved skyline glazing'),
   },
   {
     id: '15B',
@@ -231,20 +277,7 @@ export const RESIDENCE_UNITS: ResidenceUnit[] = [
     heightMeters: 52,
     status: 'sold',
     summary: 'High-floor south residence with curved dining terrace and oak millwork.',
-    rooms: [
-      {
-        id: '15b-living',
-        number: '01',
-        name: 'Living room',
-        subtitle: 'Warm timber & cream stone',
-        floorId: '15B',
-        cameraPosition: [0, 1.62, 2.7],
-        defaultYaw: 0,
-        defaultPitch: -0.05,
-        accentColor: '#C86D3B',
-        hotspots: [],
-      },
-    ],
+    rooms: buildResidenceRooms('15B', 'Warm timber & cream stone'),
   },
   {
     id: '14B',
@@ -259,83 +292,7 @@ export const RESIDENCE_UNITS: ResidenceUnit[] = [
     heightMeters: 55,
     status: 'available',
     summary: 'Signature corner residence with curved wraparound terrace, fire lounge, and spa bath.',
-    rooms: [
-      {
-        id: '14b-living',
-        number: '01',
-        name: 'Living room',
-        subtitle: 'Curved glazing · Fire lounge',
-        floorId: '14B',
-        cameraPosition: [0, 1.62, 2.8],
-        defaultYaw: 0.06,
-        defaultPitch: -0.04,
-        accentColor: '#C86D3B',
-        hotspots: [
-          { id: 'hs-lv-mb', targetRoomId: '14b-master', label: 'Master bedroom', position: [2.25, 1.42, -2.1] },
-          { id: 'hs-lv-kd', targetRoomId: '14b-kitchen', label: 'Kitchen & dining', position: [-2.15, 1.42, -2.1] },
-        ],
-      },
-      {
-        id: '14b-master',
-        number: '02',
-        name: 'Master bedroom',
-        subtitle: 'Onyx feature wall · Corner view',
-        floorId: '14B',
-        cameraPosition: [0, 1.6, 2.6],
-        defaultYaw: 0.12,
-        defaultPitch: -0.04,
-        accentColor: '#2E7D6F',
-        hotspots: [
-          { id: 'hs-mb-lv', targetRoomId: '14b-living', label: 'Living room', position: [-2.1, 1.4, -2.0] },
-          { id: 'hs-mb-sb', targetRoomId: '14b-spa', label: 'Spa bath', position: [2.1, 1.4, -2.2] },
-        ],
-      },
-      {
-        id: '14b-kitchen',
-        number: '03',
-        name: 'Kitchen & dining',
-        subtitle: 'Calacatta island · Walnut joinery',
-        floorId: '14B',
-        cameraPosition: [0, 1.62, 2.6],
-        defaultYaw: -0.08,
-        defaultPitch: -0.04,
-        accentColor: '#C19A45',
-        hotspots: [
-          { id: 'hs-kd-lv', targetRoomId: '14b-living', label: 'Living room', position: [2.15, 1.4, -1.9] },
-          { id: 'hs-kd-gs', targetRoomId: '14b-guest', label: 'Guest suite', position: [-2.1, 1.4, -2.2] },
-        ],
-      },
-      {
-        id: '14b-guest',
-        number: '04',
-        name: 'Guest suite',
-        subtitle: 'Private retreat · Park outlook',
-        floorId: '14B',
-        cameraPosition: [0, 1.6, 2.5],
-        defaultYaw: 0.05,
-        defaultPitch: -0.04,
-        accentColor: '#B57A4A',
-        hotspots: [
-          { id: 'hs-gs-kd', targetRoomId: '14b-kitchen', label: 'Kitchen & dining', position: [-2.05, 1.4, -1.9] },
-          { id: 'hs-gs-sb', targetRoomId: '14b-spa', label: 'Spa bath', position: [2.05, 1.4, -1.9] },
-        ],
-      },
-      {
-        id: '14b-spa',
-        number: '05',
-        name: 'Spa bath',
-        subtitle: 'Veined marble · Double vanity',
-        floorId: '14B',
-        cameraPosition: [0, 1.58, 2.4],
-        defaultYaw: 0,
-        defaultPitch: -0.03,
-        accentColor: '#C19A45',
-        hotspots: [
-          { id: 'hs-sb-mb', targetRoomId: '14b-master', label: 'Master bedroom', position: [-2.0, 1.42, -2.1] },
-          { id: 'hs-sb-lv', targetRoomId: '14b-living', label: 'Living room', position: [2.1, 1.42, -2.6] },
-        ],
-      },
-    ],
+    rooms: buildResidenceRooms('14B', 'Curved glazing · Fire lounge'),
   },
   {
     id: '12A',
@@ -350,20 +307,7 @@ export const RESIDENCE_UNITS: ResidenceUnit[] = [
     heightMeters: 40,
     status: 'available',
     summary: 'Sunlit mid-tower residence overlooking the lake and manicured fairways.',
-    rooms: [
-      {
-        id: '12a-living',
-        number: '01',
-        name: 'Living room',
-        subtitle: 'Lakeside daylight aspect',
-        floorId: '12A',
-        cameraPosition: [0, 1.62, 2.7],
-        defaultYaw: 0,
-        defaultPitch: -0.05,
-        accentColor: '#C86D3B',
-        hotspots: [],
-      },
-    ],
+    rooms: buildResidenceRooms('12A', 'Lakeside daylight aspect'),
   },
   {
     id: '11B',
@@ -378,20 +322,7 @@ export const RESIDENCE_UNITS: ResidenceUnit[] = [
     heightMeters: 37,
     status: 'available',
     summary: 'Generous open-plan layout with sculptural curved balconies and bronze accents.',
-    rooms: [
-      {
-        id: '11b-living',
-        number: '01',
-        name: 'Living room',
-        subtitle: 'Open lounge & dining',
-        floorId: '11B',
-        cameraPosition: [0, 1.62, 2.7],
-        defaultYaw: 0,
-        defaultPitch: -0.05,
-        accentColor: '#C86D3B',
-        hotspots: [],
-      },
-    ],
+    rooms: buildResidenceRooms('11B', 'Open lounge & dining'),
   },
   {
     id: '09A',
@@ -406,20 +337,7 @@ export const RESIDENCE_UNITS: ResidenceUnit[] = [
     heightMeters: 31,
     status: 'reserved',
     summary: 'Tranquil park-level residence tailored for quiet indoor-outdoor living.',
-    rooms: [
-      {
-        id: '09a-living',
-        number: '01',
-        name: 'Living room',
-        subtitle: 'Garden canopy outlook',
-        floorId: '09A',
-        cameraPosition: [0, 1.62, 2.7],
-        defaultYaw: 0,
-        defaultPitch: -0.05,
-        accentColor: '#C86D3B',
-        hotspots: [],
-      },
-    ],
+    rooms: buildResidenceRooms('09A', 'Garden canopy outlook'),
   },
   {
     id: '06B',
@@ -434,20 +352,7 @@ export const RESIDENCE_UNITS: ResidenceUnit[] = [
     heightMeters: 22,
     status: 'available',
     summary: 'Elevated treetop perspective immersed in landscaped palm gardens.',
-    rooms: [
-      {
-        id: '06b-living',
-        number: '01',
-        name: 'Living room',
-        subtitle: 'Palm canopy terrace',
-        floorId: '06B',
-        cameraPosition: [0, 1.62, 2.7],
-        defaultYaw: 0,
-        defaultPitch: -0.05,
-        accentColor: '#C86D3B',
-        hotspots: [],
-      },
-    ],
+    rooms: buildResidenceRooms('06B', 'Palm canopy terrace'),
   },
 ];
 
@@ -455,23 +360,29 @@ export const ARRIVAL_SPOTS: ArrivalSpot[] = [
   {
     id: 'entrance',
     label: 'Entrance',
-    subtitle: 'Revolving lobby',
-    cameraPosition: [10.5, 3.6, 23.5],
-    cameraTarget: [-0.6, 3.2, 10.6],
+    subtitle: 'Double-height lobby',
+    cameraPosition: [9.2, 2.75, 24.4],
+    cameraTarget: [-0.8, 2.95, 9.8],
+    mobileCameraPosition: [6.2, 2.6, 26.2],
+    mobileCameraTarget: [-0.8, 3.0, 9.8],
   },
   {
     id: 'fountain',
     label: 'Fountain court',
-    subtitle: 'Water feature',
-    cameraPosition: [18, 4.4, 46],
-    cameraTarget: [0, 2.8, 28],
+    subtitle: 'Drop-off by the water',
+    cameraPosition: [16.5, 4.1, 47.5],
+    cameraTarget: [-0.6, 2.8, 26.5],
+    mobileCameraPosition: [12.5, 5.2, 56.0],
+    mobileCameraTarget: [-0.6, 3.4, 24.5],
   },
   {
-    id: 'gardens',
-    label: 'Gardens',
-    subtitle: 'Olive promenade',
-    cameraPosition: [-17.5, 4.2, 29.5],
-    cameraTarget: [3.2, 4.0, 12.0],
+    id: 'porte-cochere',
+    label: 'Porte-cochère',
+    subtitle: 'Private drive-in',
+    cameraPosition: [-19.5, 3.3, 33.5],
+    cameraTarget: [3.2, 3.6, 11.8],
+    mobileCameraPosition: [-15.0, 3.6, 40.5],
+    mobileCameraTarget: [2.2, 4.2, 12.2],
   },
 ];
 

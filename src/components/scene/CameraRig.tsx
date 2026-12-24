@@ -87,30 +87,30 @@ export function CameraRig() {
     const isMobile = size.width < 640;
 
     if (isMobile) {
+      // Closer framing so the furnished floorplate fills ~70% horizontally above the bottom sheet
       flyTo(
-        [tower.position[0] + 6, floorY + 42, tower.position[2] + 36],
-        [tower.position[0] + 1.2, floorY - 3.5, tower.position[2] + 1.0],
+        [tower.position[0] + 0.8, floorY + 43, tower.position[2] + 34],
+        [tower.position[0] + 0.6, floorY - 1.2, tower.position[2] + 2.8],
         1.35
       );
     } else {
-      // Shift target left so the entire apartment cutaway sits comfortably right of the detail card
+      // Closer framing so the floorplate fills ~70% of desktop screen right of FloorDetailCard
       flyTo(
-        [tower.position[0] + 10, floorY + 29, tower.position[2] + 27],
-        [tower.position[0] - 4.4, floorY + 0.6, tower.position[2] + 0.2],
+        [tower.position[0] + 4.5, floorY + 25.5, tower.position[2] + 22.5],
+        [tower.position[0] - 3.6, floorY + 0.4, tower.position[2] + 0.1],
         1.35
       );
     }
   }, [viewMode, selectedFloorId, size.width]);
 
-  // Fly to curated ground-level arrival spots (Entrance, Fountain court, Gardens)
+  // Fly to curated ground-level arrival spots with dedicated desktop & mobile cameras (1.5s smooth ease)
   useEffect(() => {
     if (viewMode !== 'arrival') return;
     const spot = ARRIVAL_SPOTS.find((s) => s.id === arrivalSpot) ?? ARRIVAL_SPOTS[1];
     const isMobile = size.width < 640;
-    const pos: [number, number, number] = isMobile
-      ? [spot.cameraPosition[0] * 1.15, spot.cameraPosition[1] + 2.2, spot.cameraPosition[2] + 9]
-      : spot.cameraPosition;
-    flyTo(pos, spot.cameraTarget, 1.25);
+    const pos = isMobile ? spot.mobileCameraPosition : spot.cameraPosition;
+    const tgt = isMobile ? spot.mobileCameraTarget : spot.cameraTarget;
+    flyTo(pos, tgt, 1.5);
   }, [viewMode, arrivalSpot, size.width]);
 
   return (

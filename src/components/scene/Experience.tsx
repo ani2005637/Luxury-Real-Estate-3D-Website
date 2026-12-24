@@ -1,5 +1,5 @@
 import { Canvas } from '@react-three/fiber';
-import { Bloom, EffectComposer, ToneMapping } from '@react-three/postprocessing';
+import { Bloom, EffectComposer, HueSaturation, ToneMapping } from '@react-three/postprocessing';
 import { ToneMappingMode } from 'postprocessing';
 import * as THREE from 'three';
 import { useAppStore } from '../../store/useAppStore';
@@ -25,7 +25,8 @@ export function Experience() {
         toneMapping: THREE.ACESFilmicToneMapping,
         toneMappingExposure: 1.0,
       }}
-      className="h-full w-full touch-none"
+      style={{ display: 'block', width: '100%', height: '100%' }}
+      className="block h-full w-full touch-none"
     >
       {inRoom ? (
         <RoomInterior />
@@ -43,10 +44,11 @@ export function Experience() {
         <EffectComposer multisampling={0}>
           <Bloom
             mipmapBlur
-            luminanceThreshold={1.08}
-            intensity={0.42}
-            radius={0.58}
+            luminanceThreshold={1.06}
+            intensity={0.38}
+            radius={0.55}
           />
+          <HueSaturation saturation={0.14} />
           <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
         </EffectComposer>
       )}

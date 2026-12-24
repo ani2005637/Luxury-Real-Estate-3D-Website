@@ -2,83 +2,128 @@ import { useMemo, useRef } from 'react';
 import { Html } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import { ASSET_MANIFEST } from '../../config/assets';
+import { GltfVehicleSlot } from './ModelSlots';
 import { useAppStore } from '../../store/useAppStore';
 import { createTimeOfDayState, sampleTimeOfDay } from '../../utils/timeOfDay';
+import { HotspotPin } from '../ui/HotspotPin';
 
 function AnimatedFountain() {
   const ripple1Ref = useRef<THREE.Mesh>(null);
   const ripple2Ref = useRef<THREE.Mesh>(null);
-  const plumeRef = useRef<THREE.Mesh>(null);
-  const dropletsRef = useRef<THREE.InstancedMesh>(null);
+  const pointsRef = useRef<THREE.Points>(null);
+  const arcTexRef = useRef<THREE.CanvasTexture | null>(null);
   const ringLedMatRef = useRef<THREE.MeshStandardMaterial>(null);
   const todRef = useRef(createTimeOfDayState());
 
+  // Build silky translucent continuous parabolic water arc tubes (NO bead dots!)
   const jetCount = 16;
-  const dropsPerJet = 7;
-  const totalDrops = jetCount * dropsPerJet;
-
-  const arcCurves = useMemo(() => {
-    const curves: THREE.QuadraticBezierCurve3[] = [];
-    for (let i = 0; i < jetCount; i++) {
-      const a = (i / jetCount) * Math.PI * 2;
-      curves.push(
-        new THREE.QuadraticBezierCurve3(
-          new THREE.Vector3(Math.cos(a) * 6.65, 0.56, Math.sin(a) * 6.65),
-          new THREE.Vector3(Math.cos(a) * 3.5, 4.35, Math.sin(a) * 3.5),
-          new THREE.Vector3(Math.cos(a) * 1.25, 0.65, Math.sin(a) * 1.25)
-        )
-      );
+  const arcGeometries = useMemo(() => {
+    const geos: THREE.TubeGeometry[] = [];
+    for (let j = 0; j < jetCount; j++) {
+      const angle = (j / jetCount) * Math.PI * 2;
+      const pts: THREE.Vector3[] = [];
+      for (let k = 0; k <= 24; k++) {
+        const u = k / 24;
+        const inv = 1 - u;
+        const r = inv * inv * 6.8 + 2 * inv * u * 3.55 + u * u * 1.35;
+        const y = inv * inv * 0.54 + 2 * inv * u * 4.85 + u * u * 0.65;
+        pts.push(new THREE.Vector3(Math.cos(angle) * r, y, Math.sin(angle) * r));
+      }
+      const curve = new THREE.CatmullRomCurve3(pts);
+      geos.push(new THREE.TubeGeometry(curve, 32, 0.045, 6, false));
     }
-    return curves;
+    return geos;
   }, []);
 
-  const arcGeometries = useMemo(
-    () => arcCurves.map((c) => new THREE.TubeGeometry(c, 18, 0.048, 6, false)),
-    [arcCurves]
-  );
+  const arcFlowTexture = useMemo(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 256;
+    canvas.height = 32;
+    const ctx = canvas.getContext('2d')!;
+    const g = ctx.createLinearGradient(0, 0, 256, 0);
+    g.addColorStop(0, 'rgba(235,250,255,0.65)');
+    g.addColorStop(0.25, 'rgba(255,255,255,0.95)');
+    g.addColorStop(0.5, 'rgba(220,246,255,0.55)');
+    g.addColorStop(0.75, 'rgba(255,255,255,0.95)');
+    g.addColorStop(1, 'rgba(235,250,255,0.65)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 256, 32);
+    const t = new THREE.CanvasTexture(canvas);
+    t.wrapS = THREE.RepeatWrapping;
+    t.wrapT = THREE.ClampToEdgeWrapping;
+    t.repeat.set(3, 1);
+    arcTexRef.current = t;
+    return t;
+  }, []);
 
-  const dummy = useMemo(() => new THREE.Object3D(), []);
-  const tmpPt = useMemo(() => new THREE.Vector3(), []);
+  // Fine mist spray strictly for the tall center plume + gentle splash mist
+  const centerParticles = 420;
+  const { positions, seeds, phases } = useMemo(() => {
+    const pos = new Float32Array(centerParticles * 3);
+    const s = new Float32Array(centerParticles);
+    const p = new Float32Array(centerParticles);
+    for (let k = 0; k < centerParticles; k++) {
+      s[k] = k;
+      p[k] = k / centerParticles;
+    }
+    return { positions: pos, seeds: s, phases: p };
+  }, []);
+
+  const sprayTexture = useMemo(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 64;
+    canvas.height = 64;
+    const ctx = canvas.getContext('2d')!;
+    const g = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
+    g.addColorStop(0, 'rgba(255,255,255,0.9)');
+    g.addColorStop(0.45, 'rgba(220,246,255,0.4)');
+    g.addColorStop(1, 'rgba(220,246,255,0.0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 64, 64);
+    return new THREE.CanvasTexture(canvas);
+  }, []);
 
   useFrame(({ clock }) => {
     const t = clock.getElapsedTime();
     const tod = sampleTimeOfDay(useAppStore.getState().timeOfDay, todRef.current);
     const night = THREE.MathUtils.smoothstep(tod.nightFactor, 0.12, 0.85);
     if (ringLedMatRef.current) {
-      ringLedMatRef.current.emissiveIntensity = THREE.MathUtils.lerp(0.1, 2.2, night);
+      ringLedMatRef.current.emissiveIntensity = THREE.MathUtils.lerp(0.12, 2.2, night);
+    }
+
+    if (arcTexRef.current) {
+      arcTexRef.current.offset.x = -(t * 0.95) % 1;
     }
 
     if (ripple1Ref.current) {
       const s1 = 1 + ((t * 0.42) % 1) * 2.4;
       ripple1Ref.current.scale.set(s1, s1, 1);
       (ripple1Ref.current.material as THREE.MeshBasicMaterial).opacity =
-        (1 - ((t * 0.42) % 1)) * 0.45;
+        (1 - ((t * 0.42) % 1)) * 0.42;
     }
     if (ripple2Ref.current) {
       const s2 = 1 + (((t * 0.42) + 0.5) % 1) * 2.4;
       ripple2Ref.current.scale.set(s2, s2, 1);
       (ripple2Ref.current.material as THREE.MeshBasicMaterial).opacity =
-        (1 - (((t * 0.42) + 0.5) % 1)) * 0.45;
-    }
-    if (plumeRef.current) {
-      plumeRef.current.scale.set(1, 1 + Math.sin(t * 7.5) * 0.08, 1);
+        (1 - (((t * 0.42) + 0.5) % 1)) * 0.42;
     }
 
-    if (dropletsRef.current) {
-      let idx = 0;
-      for (let j = 0; j < jetCount; j++) {
-        const curve = arcCurves[j];
-        for (let d = 0; d < dropsPerJet; d++) {
-          const phase = (t * 0.9 + d / dropsPerJet + j * 0.06) % 1;
-          curve.getPoint(phase, tmpPt);
-          const s = 0.65 + Math.sin(phase * Math.PI) * 0.7;
-          dummy.position.copy(tmpPt);
-          dummy.scale.set(s, s * 1.45, s);
-          dummy.updateMatrix();
-          dropletsRef.current.setMatrixAt(idx++, dummy.matrix);
-        }
+    if (pointsRef.current) {
+      const attr = pointsRef.current.geometry.attributes.position as THREE.BufferAttribute;
+      const arr = attr.array as Float32Array;
+      for (let i = 0; i < centerParticles; i++) {
+        const seed = seeds[i];
+        const base = phases[i];
+        const u = (base + t * 1.15) % 1;
+        const spread = 0.08 + u * u * 0.72;
+        const a = (seed * 2.1 + u * 6.2 + t * 1.4) % (Math.PI * 2);
+        const y = 2.95 + Math.sin(u * Math.PI * 0.86) * 4.45;
+        arr[i * 3] = Math.cos(a) * spread * Math.sin(i * 3.7);
+        arr[i * 3 + 1] = y;
+        arr[i * 3 + 2] = Math.sin(a) * spread * Math.cos(i * 2.9);
       }
-      dropletsRef.current.instanceMatrix.needsUpdate = true;
+      attr.needsUpdate = true;
     }
   });
 
@@ -86,60 +131,77 @@ function AnimatedFountain() {
     <group position={[-0.6, 0, 29]} name="animated-fountain">
       {/* Multi-tier classical-modern travertine fountain bowls */}
       <mesh position={[0, 1.55, 0]} castShadow receiveShadow>
-        <cylinderGeometry args={[2.25, 0.95, 0.44, 32]} />
-        <meshStandardMaterial color="#e6dfd3" roughness={0.48} />
+        <cylinderGeometry args={[2.35, 0.98, 0.44, 36]} />
+        <meshStandardMaterial color="#F1E9DA" roughness={0.44} />
       </mesh>
       <mesh position={[0, 2.25, 0]} castShadow>
-        <cylinderGeometry args={[0.38, 0.64, 1.2, 24]} />
-        <meshStandardMaterial color="#d8cfc1" roughness={0.5} />
+        <cylinderGeometry args={[0.38, 0.66, 1.2, 24]} />
+        <meshStandardMaterial color="#E5DCCB" roughness={0.46} />
       </mesh>
       <mesh position={[0, 2.9, 0]} castShadow>
-        <cylinderGeometry args={[1.12, 0.48, 0.32, 28]} />
-        <meshStandardMaterial color="#ede6da" roughness={0.42} />
+        <cylinderGeometry args={[1.18, 0.5, 0.32, 32]} />
+        <meshStandardMaterial color="#F5EFE3" roughness={0.4} />
       </mesh>
 
-      {/* Underwater LED uplight ring illuminating the fountain at dusk/night */}
+      {/* Underwater LED uplight ring */}
       <mesh position={[0, 0.52, 0]} rotation={[Math.PI / 2, 0, 0]}>
         <torusGeometry args={[2.55, 0.08, 8, 40]} />
         <meshStandardMaterial
           ref={ringLedMatRef}
           color="#a8f0ff"
           emissive="#4ad8f5"
-          emissiveIntensity={0.1}
+          emissiveIntensity={0.12}
           toneMapped={false}
         />
       </mesh>
 
-      {/* Central shimmering water plume */}
-      <mesh ref={plumeRef} position={[0, 4.5, 0]}>
-        <coneGeometry args={[0.58, 3.3, 16, 1, true]} />
-        <meshBasicMaterial
-          color="#e2f7ff"
-          transparent
-          opacity={0.56}
-          side={THREE.DoubleSide}
-          depthWrite={false}
-        />
-      </mesh>
-
-      {arcGeometries.map((geo, i) => (
-        <mesh key={i} geometry={geo}>
-          <meshBasicMaterial color="#e8f9ff" transparent opacity={0.44} depthWrite={false} />
+      {/* Smooth silky continuous translucent water arcs */}
+      {arcGeometries.map((g, i) => (
+        <mesh key={i} geometry={g}>
+          <meshBasicMaterial
+            map={arcFlowTexture}
+            color="#eaf8ff"
+            transparent
+            opacity={0.48}
+            depthWrite={false}
+          />
         </mesh>
       ))}
 
-      <instancedMesh ref={dropletsRef} args={[undefined, undefined, totalDrops]}>
-        <sphereGeometry args={[0.078, 6, 6]} />
-        <meshBasicMaterial color="#ffffff" transparent opacity={0.9} depthWrite={false} />
-      </instancedMesh>
+      {/* Soft translucent shimmering center jet core */}
+      <mesh position={[0, 5.1, 0]}>
+        <cylinderGeometry args={[0.08, 0.24, 4.4, 16, 1, true]} />
+        <meshBasicMaterial color="#effaff" transparent opacity={0.32} depthWrite={false} side={THREE.DoubleSide} />
+      </mesh>
+
+      {/* Fine mist plume around tall center spray */}
+      <points ref={pointsRef}>
+        <bufferGeometry>
+          <bufferAttribute
+            attach="attributes-position"
+            count={centerParticles}
+            array={positions}
+            itemSize={3}
+          />
+        </bufferGeometry>
+        <pointsMaterial
+          map={sprayTexture}
+          color="#f2fbff"
+          size={0.44}
+          transparent
+          opacity={0.62}
+          depthWrite={false}
+          blending={THREE.NormalBlending}
+        />
+      </points>
 
       <mesh ref={ripple1Ref} position={[0, 0.528, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <ringGeometry args={[2.1, 2.3, 40]} />
-        <meshBasicMaterial color="#d8f5ff" transparent opacity={0.38} depthWrite={false} />
+        <ringGeometry args={[2.1, 2.3, 44]} />
+        <meshBasicMaterial color="#dcf7ff" transparent opacity={0.4} depthWrite={false} />
       </mesh>
       <mesh ref={ripple2Ref} position={[0, 0.528, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <ringGeometry args={[2.1, 2.3, 40]} />
-        <meshBasicMaterial color="#d8f5ff" transparent opacity={0.38} depthWrite={false} />
+        <ringGeometry args={[2.1, 2.3, 44]} />
+        <meshBasicMaterial color="#dcf7ff" transparent opacity={0.4} depthWrite={false} />
       </mesh>
     </group>
   );
@@ -275,8 +337,9 @@ function LuxuryCar({
 export function ArrivalScene() {
   const viewMode = useAppStore((s) => s.viewMode);
   const bookingOpen = useAppStore((s) => s.bookingOpen);
-  const goHome = useAppStore((s) => s.goHome);
-  const selectFloor = useAppStore((s) => s.selectFloor);
+  const arrivalSpot = useAppStore((s) => s.arrivalSpot);
+  const hoveredArrivalSpot = useAppStore((s) => s.hoveredArrivalSpot);
+  const setHoveredArrivalSpot = useAppStore((s) => s.setHoveredArrivalSpot);
   const setArrivalSpot = useAppStore((s) => s.setArrivalSpot);
   const todRef = useRef(createTimeOfDayState());
 
@@ -313,62 +376,95 @@ export function ArrivalScene() {
     <group name="arrival-details">
       <AnimatedFountain />
 
-      {/* Sculpted contemporary luxury vehicles along roundabout & podium */}
-      <LuxuryCar
-        position={[-1.4, 0.04, 41.2]}
-        rotationY={1.52}
-        bodyColor="#f2ede4"
-        isSuv
-        headlightMat={headlightMat}
-        taillightMat={taillightMat}
+      {/* Sculpted luxury vehicles (auto-upgrades to CC0 .glb when configured in ASSET_MANIFEST.models) */}
+      {/* White SUV prominently in front of the fountain basin */}
+      <GltfVehicleSlot
+        url={ASSET_MANIFEST.models.luxurySuv}
+        position={[4.8, 0.04, 39.2]}
+        rotationY={1.32}
+        targetLength={4.85}
+        bodyColor="#f5f3ee"
+        fallback={
+          <LuxuryCar
+            position={[4.8, 0.04, 39.2]}
+            rotationY={1.32}
+            bodyColor="#f5f3ee"
+            isSuv
+            headlightMat={headlightMat}
+            taillightMat={taillightMat}
+          />
+        }
       />
-      <LuxuryCar
-        position={[-6.8, 0.04, 15.6]}
+      {/* Bronze/champagne sedan parked near the glass lobby entrance */}
+      <GltfVehicleSlot
+        url={ASSET_MANIFEST.models.luxurySedan}
+        position={[-7.8, 0.04, 15.8]}
         rotationY={1.57}
-        bodyColor="#b99c6d"
-        headlightMat={headlightMat}
-        taillightMat={taillightMat}
+        targetLength={4.75}
+        bodyColor="#a88e68"
+        fallback={
+          <LuxuryCar
+            position={[-7.8, 0.04, 15.8]}
+            rotationY={1.57}
+            bodyColor="#a88e68"
+            headlightMat={headlightMat}
+            taillightMat={taillightMat}
+          />
+        }
       />
-      <LuxuryCar
-        position={[11.6, 0.04, 29.2]}
-        rotationY={-0.08}
-        bodyColor="#1c2a44"
-        headlightMat={headlightMat}
-        taillightMat={taillightMat}
+      {/* Obsidian dark luxury sedan pulled gracefully right so the revolving door is unobstructed */}
+      <GltfVehicleSlot
+        url={ASSET_MANIFEST.models.luxurySedan}
+        position={[11.6, 0.04, 24.8]}
+        rotationY={-0.36}
+        targetLength={4.75}
+        bodyColor="#151c28"
+        fallback={
+          <LuxuryCar
+            position={[11.6, 0.04, 24.8]}
+            rotationY={-0.36}
+            bodyColor="#151c28"
+            headlightMat={headlightMat}
+            taillightMat={taillightMat}
+          />
+        }
       />
 
-      {/* Interactive in-world hotspot pills when exploring Arrival view (hidden while modal is open) */}
+      {/* Exact Round 3 Arrival dots: 1 ENTRANCE, 2 FOUNTAIN COURT, 3 PORTE-COCHÈRE */}
       {viewMode === 'arrival' && !bookingOpen && (
         <>
-          <Html position={[-0.6, 3.8, 11.2]} center style={{ pointerEvents: 'auto' }}>
-            <button
-              type="button"
-              onClick={() => selectFloor('14B', true)}
-              className="glass-panel flex select-none items-center gap-2 whitespace-nowrap rounded-full border border-[#F2EDE3]/30 px-3 py-1.5 text-[11px] font-medium tracking-[0.04em] text-[#F2EDE3] shadow-lg transition-all hover:scale-105 hover:border-[#C19A45]"
-            >
-              <span className="h-2 w-2 rounded-full bg-[#C19A45] shadow-[0_0_8px_rgba(193,154,69,0.9)]" />
-              <span>Explore 14B</span>
-            </button>
+          <Html position={[-0.6, 3.15, 11.1]} center style={{ pointerEvents: 'auto' }}>
+            <HotspotPin
+              variant="arrival"
+              number="1"
+              label="ENTRANCE"
+              isActive={arrivalSpot === 'entrance'}
+              isHighlighted={hoveredArrivalSpot === 'entrance'}
+              onHoverChange={(h) => setHoveredArrivalSpot(h ? 'entrance' : null)}
+              onClick={() => setArrivalSpot('entrance')}
+            />
           </Html>
-          <Html position={[-0.6, 3.6, 29]} center style={{ pointerEvents: 'auto' }}>
-            <button
-              type="button"
+          <Html position={[-0.6, 3.25, 29.0]} center style={{ pointerEvents: 'auto' }}>
+            <HotspotPin
+              variant="arrival"
+              number="2"
+              label="FOUNTAIN COURT"
+              isActive={arrivalSpot === 'fountain'}
+              isHighlighted={hoveredArrivalSpot === 'fountain'}
+              onHoverChange={(h) => setHoveredArrivalSpot(h ? 'fountain' : null)}
               onClick={() => setArrivalSpot('fountain')}
-              className="glass-panel flex select-none items-center gap-2 whitespace-nowrap rounded-full border border-[#F2EDE3]/30 px-3 py-1.5 text-[11px] font-medium tracking-[0.04em] text-[#F2EDE3] shadow-lg transition-all hover:scale-105 hover:border-[#C19A45]"
-            >
-              <span className="h-2 w-2 rounded-full bg-sky-300 shadow-[0_0_8px_rgba(125,211,252,0.9)]" />
-              <span>Fountain court</span>
-            </button>
+            />
           </Html>
-          <Html position={[14.5, 2.2, 34]} center style={{ pointerEvents: 'auto' }}>
-            <button
-              type="button"
-              onClick={goHome}
-              className="glass-panel flex select-none items-center gap-2 whitespace-nowrap rounded-full border border-[#F2EDE3]/30 px-3 py-1.5 text-[11px] font-medium tracking-[0.04em] text-[#F2EDE3] shadow-lg transition-all hover:scale-105 hover:border-[#C19A45]"
-            >
-              <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.85)]" />
-              <span>Full tower</span>
-            </button>
+          <Html position={[-9.2, 5.45, 15.8]} center style={{ pointerEvents: 'auto' }}>
+            <HotspotPin
+              variant="arrival"
+              number="3"
+              label="PORTE-COCHÈRE"
+              isActive={arrivalSpot === 'porte-cochere'}
+              isHighlighted={hoveredArrivalSpot === 'porte-cochere'}
+              onHoverChange={(h) => setHoveredArrivalSpot(h ? 'porte-cochere' : null)}
+              onClick={() => setArrivalSpot('porte-cochere')}
+            />
           </Html>
         </>
       )}

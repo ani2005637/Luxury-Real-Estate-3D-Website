@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { ArrowRight, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { getUnitById } from '../../config/site';
 import { useAppStore } from '../../store/useAppStore';
@@ -11,6 +12,15 @@ export function RoomTourUI() {
   const exitRoom = useAppStore((s) => s.exitRoom);
   const stepRoom = useAppStore((s) => s.stepRoom);
   const openBooking = useAppStore((s) => s.openBooking);
+  const [fadingIn, setFadingIn] = useState(false);
+
+  // Brief smooth fade transition when switching between rooms
+  useEffect(() => {
+    if (viewMode !== 'room') return;
+    setFadingIn(true);
+    const t = window.setTimeout(() => setFadingIn(false), 45);
+    return () => window.clearTimeout(t);
+  }, [viewMode, activeRoomId]);
 
   if (viewMode !== 'room') return null;
 
@@ -19,6 +29,13 @@ export function RoomTourUI() {
 
   return (
     <div className="pointer-events-none fixed inset-0 z-20 select-none">
+      {/* Subtle cinematic crossfade overlay on room switch */}
+      <div
+        aria-hidden="true"
+        className={`pointer-events-none fixed inset-0 bg-[#17130F] transition-opacity duration-300 ease-out ${
+          fadingIn ? 'opacity-70' : 'opacity-0'
+        }`}
+      />
       {/* Top-left compass with degrees & unit context */}
       <div className="pointer-events-auto fixed left-4 top-[72px] flex items-center gap-3 sm:left-6 xl:top-5">
         <div className="glass-panel relative flex h-12 w-12 items-center justify-center rounded-full sm:h-14 sm:w-14">
@@ -33,8 +50,8 @@ export function RoomTourUI() {
           </span>
         </div>
 
-        <div className="hidden rounded-full bg-black/35 px-3 py-1 backdrop-blur-md sm:block">
-          <p className="label-micro text-[#F2EDE3]/80">
+        <div className="rounded-full bg-black/45 px-2.5 py-1 backdrop-blur-md sm:px-3">
+          <p className="label-micro whitespace-nowrap text-[#F2EDE3]/90">
             Inside {unit.unit}
           </p>
         </div>
@@ -72,8 +89,8 @@ export function RoomTourUI() {
         </>
       )}
 
-      {/* Rich bottom dark gradient scrim for crisp serif & eyebrow contrast */}
-      <div className="pointer-events-none fixed inset-x-0 bottom-0 h-64 bg-gradient-to-t from-black/80 via-black/45 to-transparent" />
+      {/* Lighter bottom gradient scrim matching Round 2 brightness */}
+      <div className="pointer-events-none fixed inset-x-0 bottom-0 h-48 bg-gradient-to-t from-black/55 via-black/25 to-transparent" />
 
       {/* Bottom: numbered room pills + large serif title + subtitle + CTA */}
       <div className="pointer-events-none fixed inset-x-0 bottom-0 flex flex-col gap-3 px-4 pb-5 sm:px-8 sm:pb-7">

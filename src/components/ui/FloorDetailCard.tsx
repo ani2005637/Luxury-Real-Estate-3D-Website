@@ -5,6 +5,8 @@ import { useAppStore } from '../../store/useAppStore';
 export function FloorDetailCard() {
   const viewMode = useAppStore((s) => s.viewMode);
   const selectedFloorId = useAppStore((s) => s.selectedFloorId);
+  const hoveredRoomId = useAppStore((s) => s.hoveredRoomId);
+  const setHoveredRoom = useAppStore((s) => s.setHoveredRoom);
   const enterRoom = useAppStore((s) => s.enterRoom);
   const openBooking = useAppStore((s) => s.openBooking);
   const goHome = useAppStore((s) => s.goHome);
@@ -15,7 +17,7 @@ export function FloorDetailCard() {
 
   return (
     <aside className="pointer-events-none fixed inset-x-3 bottom-3 z-20 flex select-none justify-center sm:inset-x-auto sm:bottom-auto sm:left-5 sm:top-[76px] sm:block sm:w-[320px]">
-      <div className="glass-panel pointer-events-auto max-h-[46vh] w-full max-w-[420px] overflow-y-auto rounded-3xl p-4 sm:max-h-[calc(100vh-110px)] sm:p-5">
+      <div className="glass-panel no-scrollbar pointer-events-auto max-h-[46dvh] w-full max-w-[420px] overflow-y-auto rounded-3xl p-4 sm:max-h-[calc(100dvh-110px)] sm:p-5">
         {/* Top row: eyebrow + back arrow */}
         <div className="flex items-center justify-between gap-2">
           <p className="label-micro text-[#C19A45]">
@@ -85,24 +87,39 @@ export function FloorDetailCard() {
             Step inside
           </p>
           <div className="flex flex-wrap gap-1.5 sm:flex-col sm:gap-1">
-            {unit.rooms.map((room) => (
-              <button
-                key={room.id}
-                type="button"
-                onClick={() => enterRoom(room.id)}
-                className="group flex items-center justify-between gap-2 rounded-full border border-[#F2EDE3]/14 bg-[#F2EDE3]/5 px-3 py-1.5 text-left transition-colors hover:border-[#C19A45]/60 hover:bg-[#F2EDE3]/12 sm:w-full sm:rounded-xl sm:px-3 sm:py-2"
-              >
-                <span className="flex items-center gap-2">
-                  <span className="text-[10px] font-medium tabular-nums text-[#C19A45]">
-                    {room.number}
+            {unit.rooms.map((room) => {
+              const highlighted = hoveredRoomId === room.id;
+              return (
+                <button
+                  key={room.id}
+                  type="button"
+                  onMouseEnter={() => setHoveredRoom(room.id)}
+                  onMouseLeave={() => setHoveredRoom(null)}
+                  onClick={() => enterRoom(room.id)}
+                  className={`group flex items-center justify-between gap-2 rounded-full border px-3 py-1.5 text-left transition-all sm:w-full sm:rounded-xl sm:px-3 sm:py-2 ${
+                    highlighted
+                      ? 'border-[#D4A84F] bg-[#D4A84F]/18 text-[#F2EDE3]'
+                      : 'border-[#F2EDE3]/14 bg-[#F2EDE3]/5 hover:border-[#D4A84F]/65 hover:bg-[#F2EDE3]/12'
+                  }`}
+                >
+                  <span className="flex items-center gap-2">
+                    <span
+                      className={`flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full border text-[9px] font-semibold leading-none tabular-nums transition-colors ${
+                        highlighted
+                          ? 'border-[#F2EDE3] bg-[#F2EDE3] text-[#14213D]'
+                          : 'border-[#F2EDE3]/28 bg-[#17130F]/85 text-[#F2EDE3]'
+                      }`}
+                    >
+                      {room.number}
+                    </span>
+                    <span className="text-[12px] font-medium text-[#F2EDE3]/90 group-hover:text-[#F2EDE3]">
+                      {room.name}
+                    </span>
                   </span>
-                  <span className="text-[12px] font-medium text-[#F2EDE3]/90 group-hover:text-[#F2EDE3]">
-                    {room.name}
-                  </span>
-                </span>
-                <ArrowRight className="hidden h-3.5 w-3.5 text-[#F2EDE3]/40 transition-transform group-hover:translate-x-0.5 group-hover:text-[#C19A45] sm:block" />
-              </button>
-            ))}
+                  <ArrowRight className={`hidden h-3.5 w-3.5 transition-transform sm:block ${highlighted ? 'translate-x-0.5 text-[#D4A84F]' : 'text-[#F2EDE3]/40 group-hover:translate-x-0.5 group-hover:text-[#D4A84F]'}`} />
+                </button>
+              );
+            })}
           </div>
         </div>
 

@@ -82,11 +82,12 @@ export function SkyAndLighting() {
       side: THREE.BackSide,
       depthWrite: false,
       uniforms: {
-        uTopColor: { value: new THREE.Color('#5a86b3') },
-        uMidColor: { value: new THREE.Color('#b5c8d6') },
-        uHorizonColor: { value: new THREE.Color('#dfd4c3') },
+        uTopColor: { value: new THREE.Color('#6FA8E8') },
+        uMidColor: { value: new THREE.Color('#a5ccf0') },
+        uHorizonColor: { value: new THREE.Color('#F6D7A7') },
         uSunDir: { value: new THREE.Vector3(0.62, 0.46, 0.54).normalize() },
         uNightFactor: { value: 0 },
+        uTime: { value: 0 },
       },
       vertexShader: /* glsl */ `
         varying vec3 vWorldPos;
@@ -102,23 +103,61 @@ export function SkyAndLighting() {
         uniform vec3 uHorizonColor;
         uniform vec3 uSunDir;
         uniform float uNightFactor;
+        uniform float uTime;
         varying vec3 vWorldPos;
+
+        float hash(vec2 p) {
+          return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+        }
+        float noise(vec2 p) {
+          vec2 i = floor(p);
+          vec2 f = fract(p);
+          f = f * f * (3.0 - 2.0 * f);
+          float a = hash(i);
+          float b = hash(i + vec2(1.0, 0.0));
+          float c = hash(i + vec2(0.0, 1.0));
+          float d = hash(i + vec2(1.0, 1.0));
+          return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+        }
+        float fbm(vec2 p) {
+          float v = 0.0;
+          float amp = 0.5;
+          for (int i = 0; i < 4; i++) {
+            v += amp * noise(p);
+            p *= 2.04;
+            amp *= 0.5;
+          }
+          return v;
+        }
+
         void main() {
           vec3 dir = normalize(vWorldPos);
           float h = clamp(dir.y, 0.0, 1.0);
-          vec3 col = mix(uHorizonColor, uMidColor, smoothstep(0.0, 0.28, h));
-          col = mix(col, uTopColor, smoothstep(0.24, 0.85, h));
+          vec3 col = mix(uHorizonColor, uMidColor, smoothstep(0.0, 0.24, h));
+          col = mix(col, uTopColor, smoothstep(0.18, 0.72, h));
+
+          float dayGlow = 1.0 - smoothstep(0.35, 0.9, uNightFactor);
+
+          // Soft billowing sunlit clouds visible cleanly behind the tower and horizon
+          if (dir.y > 0.01) {
+            vec2 cuv = dir.xz / (dir.y + 0.19) * 1.15 + vec2(uTime * 0.004 + 2.4, 1.3);
+            float n = fbm(cuv);
+            float n2 = fbm(cuv * 2.1 + vec2(3.7, -1.2));
+            float cloud = smoothstep(0.36, 0.68, mix(n, n2, 0.35)) * smoothstep(0.01, 0.09, dir.y) * (1.0 - smoothstep(0.68, 0.96, dir.y));
+            vec3 cloudCol = mix(vec3(0.99, 0.97, 0.94), vec3(1.0, 0.91, 0.78), smoothstep(0.0, 0.45, max(dot(dir, uSunDir), 0.0)));
+            col = mix(col, cloudCol, cloud * 0.82 * dayGlow);
+          }
+
           float sunAmt = max(dot(dir, uSunDir), 0.0);
-          float dayGlow = 1.0 - smoothstep(0.4, 0.9, uNightFactor);
-          col += vec3(1.0, 0.78, 0.48) * pow(sunAmt, 14.0) * 0.28 * dayGlow;
-          col += vec3(1.0, 0.95, 0.84) * pow(sunAmt, 220.0) * 0.8 * dayGlow;
+          col += vec3(1.0, 0.82, 0.55) * pow(sunAmt, 12.0) * 0.34 * dayGlow;
+          col += vec3(1.0, 0.96, 0.86) * pow(sunAmt, 200.0) * 0.85 * dayGlow;
           gl_FragColor = vec4(col, 1.0);
         }
       `,
     });
   }, []);
 
-  useFrame(() => {
+  useFrame(({ clock }) => {
     const hour = useAppStore.getState().timeOfDay;
     const tod = sampleTimeOfDay(hour, stateRef.current);
     nightRef.current = tod.nightFactor;
@@ -128,6 +167,7 @@ export function SkyAndLighting() {
     skyMaterial.uniforms.uHorizonColor.value.copy(tod.skyHorizon);
     skyMaterial.uniforms.uSunDir.value.copy(tod.sunDir);
     skyMaterial.uniforms.uNightFactor.value = tod.nightFactor;
+    skyMaterial.uniforms.uTime.value = clock.getElapsedTime();
 
     if (bgRef.current) {
       bgRef.current.copy(tod.fogColor);
@@ -153,24 +193,24 @@ export function SkyAndLighting() {
     }
 
     gl.toneMappingExposure = tod.exposure;
-    // Scale reflections down gracefully at night so dark sky reads accurately
-    scene.environmentIntensity = THREE.MathUtils.lerp(1.0, 0.24, tod.nightFactor);
+    // Keep reflections luminous during daytime so blue glass & water pop
+    scene.environmentIntensity = THREE.MathUtils.lerp(1.28, 0.28, tod.nightFactor);
   });
 
   return (
     <>
-      <color ref={bgRef} attach="background" args={['#dfd4c3']} />
-      <fog ref={fogRef} attach="fog" args={['#dfd4c3', 112, 345]} />
+      <color ref={bgRef} attach="background" args={['#ecd7b4']} />
+      <fog ref={fogRef} attach="fog" args={['#ecd7b4', 245, 600]} />
       <SkyDome material={skyMaterial} />
       <StarField nightRef={nightRef} />
 
-      <hemisphereLight ref={hemiRef} args={['#c8dff5', '#70684c', 0.76]} />
+      <hemisphereLight ref={hemiRef} args={['#98c8fa', '#688848', 1.08]} />
 
       <directionalLight
         ref={sunRef}
         position={[72, 54, 62]}
-        intensity={2.4}
-        color="#ffebd0"
+        intensity={2.65}
+        color="#FFD29A"
         castShadow
         shadow-mapSize-width={2048}
         shadow-mapSize-height={2048}
@@ -184,31 +224,31 @@ export function SkyAndLighting() {
         shadow-normalBias={0.04}
       />
 
-      <directionalLight ref={rimRef} position={[-65, 32, -45]} intensity={0.52} color="#a9c8e8" />
+      <directionalLight ref={rimRef} position={[-65, 32, -45]} intensity={0.85} color="#88bdf2" />
 
       <DreiEnvironment resolution={256} frames={1}>
         <Lightformer
           form="ring"
-          intensity={1.5}
-          color="#d8ebff"
-          position={[0, 12, 0]}
+          intensity={2.1}
+          color="#b9dcff"
+          position={[0, 14, 0]}
           rotation={[Math.PI / 2, 0, 0]}
-          scale={24}
+          scale={28}
         />
         <Lightformer
           form="circle"
-          intensity={2.6}
-          color="#ffe3ba"
+          intensity={3.0}
+          color="#ffe3b3"
           position={[14, 7, 12]}
-          scale={6}
+          scale={7}
         />
         <Lightformer
           form="rect"
-          intensity={0.7}
-          color="#9cb27f"
+          intensity={0.38}
+          color="#d8cec0"
           position={[0, -5, 0]}
           rotation={[-Math.PI / 2, 0, 0]}
-          scale={[30, 30, 1]}
+          scale={[32, 32, 1]}
         />
       </DreiEnvironment>
     </>

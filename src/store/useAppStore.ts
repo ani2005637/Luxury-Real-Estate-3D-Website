@@ -2,13 +2,15 @@ import { create } from 'zustand';
 import { SITE_CONFIG, getUnitById } from '../config/site';
 
 export type ViewMode = 'exterior' | 'cutaway' | 'room' | 'arrival';
-export type ArrivalSpotId = 'entrance' | 'fountain' | 'gardens';
+export type ArrivalSpotId = 'entrance' | 'fountain' | 'porte-cochere';
 
 interface AppState {
   isLoading: boolean;
   viewMode: ViewMode;
   selectedFloorId: string;
   hoveredFloorId: string | null;
+  hoveredRoomId: string | null;
+  hoveredArrivalSpot: ArrivalSpotId | null;
   floorPickerOpen: boolean;
   activeRoomId: string | null;
   timeOfDay: number; // 0..24
@@ -22,6 +24,8 @@ interface AppState {
   setViewMode: (mode: ViewMode) => void;
   selectFloor: (floorId: string, openCutaway?: boolean) => void;
   setHoveredFloor: (floorId: string | null) => void;
+  setHoveredRoom: (roomId: string | null) => void;
+  setHoveredArrivalSpot: (spot: ArrivalSpotId | null) => void;
   setFloorPickerOpen: (open: boolean) => void;
   enterRoom: (roomId: string) => void;
   exitRoom: () => void;
@@ -40,6 +44,8 @@ export const useAppStore = create<AppState>((set, get) => ({
   viewMode: 'exterior',
   selectedFloorId: SITE_CONFIG.defaultFloorId,
   hoveredFloorId: null,
+  hoveredRoomId: null,
+  hoveredArrivalSpot: null,
   floorPickerOpen: false,
   activeRoomId: null,
   timeOfDay: SITE_CONFIG.defaultTimeOfDay,
@@ -64,6 +70,10 @@ export const useAppStore = create<AppState>((set, get) => ({
     }),
 
   setHoveredFloor: (hoveredFloorId) => set({ hoveredFloorId }),
+
+  setHoveredRoom: (hoveredRoomId) => set({ hoveredRoomId }),
+
+  setHoveredArrivalSpot: (hoveredArrivalSpot) => set({ hoveredArrivalSpot }),
 
   setFloorPickerOpen: (floorPickerOpen) => set({ floorPickerOpen }),
 

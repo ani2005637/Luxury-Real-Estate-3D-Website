@@ -16,13 +16,16 @@ export interface AssetManifest {
     night: string | null;
   };
   models: {
-    palmTree: string | null;
-    broadleafTree: string | null;
+    /** Drop CC0 .glb files in public/models/ and uncomment these paths to auto-load with zero code edits. */
+    oliveTrees: Array<string | null>;
+    broadleafTrees: Array<string | null>;
+    palmTrees: Array<string | null>;
     luxurySedan: string | null;
     luxurySuv: string | null;
     loungeChair: string | null;
     diningChair: string | null;
   };
+  skylineBackdrop: string | null;
   textures: {
     marbleAlbedo: string | null;
     walnutAlbedo: string | null;
@@ -42,13 +45,21 @@ export const ASSET_MANIFEST: AssetManifest = {
     night: null,
   },
   models: {
-    palmTree: null,
-    broadleafTree: null,
+    // Example when added to public/models/:
+    // oliveTrees: ['/models/olive-1.glb', '/models/olive-2.glb', '/models/olive-3.glb'],
+    // broadleafTrees: ['/models/broadleaf-1.glb', '/models/broadleaf-2.glb', '/models/broadleaf-3.glb'],
+    // palmTrees: ['/models/palm-1.glb', '/models/palm-2.glb', '/models/palm-3.glb'],
+    // luxurySuv: '/models/suv-white.glb',
+    // luxurySedan: '/models/sedan-luxury.glb',
+    oliveTrees: [null, null, null],
+    broadleafTrees: [null, null, null],
+    palmTrees: [null, null, null],
     luxurySedan: null,
     luxurySuv: null,
     loungeChair: null,
     diningChair: null,
   },
+  skylineBackdrop: null,
   textures: {
     marbleAlbedo: null,
     walnutAlbedo: null,
@@ -63,12 +74,12 @@ export const ASSET_MANIFEST: AssetManifest = {
     '14b-kitchen': { url: '/assets/pano-14b-kitchen.jpg', mode: 'wide' },
     '14b-guest': { url: '/assets/pano-14b-guest.jpg', mode: 'wide' },
     '14b-spa': { url: '/assets/pano-14b-spa.jpg', mode: 'wide' },
-    // PH 20 penthouse rooms — exact 1:1 match with cutaway pins 01–04!
-    'ph20-grand-salon': { url: '/assets/pano-14b-living.jpg', mode: 'wide' },
+    // PH 20 penthouse rooms — every room has its own unique photoreal image (1:1 match with pins 01–04!)
+    'ph20-grand-salon': { url: '/assets/pano-ph20-grand-salon.jpg', mode: 'wide' },
     'ph20-sky-spa': { url: '/assets/preview-ph20.jpg', mode: 'wide' },
-    'ph20-dining': { url: '/assets/pano-14b-kitchen.jpg', mode: 'wide' },
-    'ph20-suite': { url: '/assets/pano-14b-master.jpg', mode: 'wide' },
-    'ph19-salon': { url: '/assets/pano-14b-living.jpg', mode: 'wide' },
+    'ph20-dining': { url: '/assets/pano-ph20-dining.jpg', mode: 'wide' },
+    'ph20-suite': { url: '/assets/pano-ph20-suite.jpg', mode: 'wide' },
+    'ph19-salon': { url: '/assets/pano-ph20-grand-salon.jpg', mode: 'wide' },
     'ph19-spa': { url: '/assets/preview-ph20.jpg', mode: 'wide' },
     // All additional residences share our photoreal living room panorama
     '16a-living': { url: '/assets/pano-14b-living.jpg', mode: 'wide' },
@@ -92,6 +103,6 @@ export const ASSET_MANIFEST: AssetManifest = {
   arrivalThumbs: {
     entrance: '/assets/thumb-entrance.jpg',
     fountain: '/assets/thumb-fountain.jpg',
-    gardens: '/assets/thumb-gardens.jpg',
+    'porte-cochere': '/assets/thumb-porte-cochere.jpg',
   },
 };

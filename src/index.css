@@ -6,14 +6,25 @@
   html,
   body,
   #root {
+    position: fixed;
+    inset: 0;
     width: 100%;
-    height: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
     margin: 0;
     padding: 0;
     overflow: hidden;
+    overscroll-behavior: none;
+    background-color: #17130f;
     font-family: 'Inter', system-ui, -apple-system, sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+
+  canvas {
+    display: block;
+    width: 100% !important;
+    height: 100% !important;
   }
 }
 

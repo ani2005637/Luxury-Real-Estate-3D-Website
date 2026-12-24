@@ -5,8 +5,11 @@ import {
   getAsphaltTexture,
   getCityFacadeTextures,
   getGrassTexture,
+  getLeafSprayTexture,
   getPoolTileTexture,
 } from '../../utils/proceduralTextures';
+import { ASSET_MANIFEST } from '../../config/assets';
+import { GltfTreeGroup, SkylineBackdropRing } from './ModelSlots';
 import { useAppStore } from '../../store/useAppStore';
 import { createTimeOfDayState, sampleTimeOfDay } from '../../utils/timeOfDay';
 
@@ -50,6 +53,7 @@ function InstancedTrees() {
   const palmFrondRef = useRef<THREE.InstancedMesh>(null);
 
   const frondGeo = useMemo(() => createPalmFrondGeometry(), []);
+  const leafTex = useMemo(() => getLeafSprayTexture(), []);
 
   const tuftsPerTree = 7;
   const broadleafData = useMemo(() => {
@@ -92,8 +96,8 @@ function InstancedTrees() {
       [20, 52],
       [-24, 12],
       [26, 4],
-      [-13, 56],
-      [13, 56],
+      [-19, 57],
+      [19, 57],
     ];
     avenue.forEach(([x, z]) => {
       items.push({
@@ -113,8 +117,8 @@ function InstancedTrees() {
 
     if (trunkRef.current && canopyRef.current) {
       let ci = 0;
-      // Rich muted Mediterranean olive/forest/sage palette (NO neon lime!)
-      const palette = ['#2d3f22', '#394f29', '#485d32', '#26361c', '#576b3b', '#3f522b'];
+      // Vivid sunlit Mediterranean foliage greens (no dark dull muddy tones)
+      const palette = ['#4A8432', '#5E9B3E', '#74AE48', '#3F722B', '#68A544', '#549037'];
       broadleafData.forEach((t, i) => {
         dummy.position.set(t.x, 1.95 * t.scale, t.z);
         dummy.rotation.set(t.lean, t.seed, -t.lean * 0.6);
@@ -152,7 +156,7 @@ function InstancedTrees() {
 
     if (palmTrunkRef.current && palmFrondRef.current) {
       let fi = 0;
-      const frondPalette = ['#365424', '#42612b', '#4e6f33'];
+      const frondPalette = ['#4E8934', '#63A342', '#74B24E'];
       palmData.forEach((p, i) => {
         dummy.position.set(p.x, 3.8 * p.scale, p.z);
         dummy.rotation.set(p.lean, p.rot, p.lean * 0.6);
@@ -183,31 +187,86 @@ function InstancedTrees() {
     }
   }, [broadleafData, palmData]);
 
+  const hasGltfBroadleaf = ASSET_MANIFEST.models.broadleafTrees.some(Boolean);
+  const hasGltfOlive = ASSET_MANIFEST.models.oliveTrees.some(Boolean);
+  const hasGltfPalm = ASSET_MANIFEST.models.palmTrees.some(Boolean);
+
+  const gltfBroadleafPlacements = useMemo(
+    () => broadleafData.map((t) => ({ x: t.x, z: t.z, scale: t.scale, rotY: t.seed })),
+    [broadleafData]
+  );
+  const gltfPalmPlacements = useMemo(
+    () => palmData.map((p) => ({ x: p.x, z: p.z, scale: p.scale, rotY: p.rot })),
+    [palmData]
+  );
+  const gltfOlivePlacements = useMemo(
+    () => [
+      { x: -24.5, z: 25.5, scale: 1.0, rotY: 0.4 },
+      { x: -21.5, z: 16.5, scale: 0.92, rotY: 1.8 },
+      { x: -29.0, z: 33.0, scale: 1.12, rotY: 2.9 },
+      { x: 24.5, z: 24.0, scale: 1.0, rotY: 0.9 },
+      { x: 27.5, z: 18.0, scale: 0.95, rotY: 2.2 },
+    ],
+    []
+  );
+
   return (
     <group name="landscape-trees">
-      <instancedMesh ref={trunkRef} args={[undefined, undefined, broadleafData.length]} castShadow receiveShadow>
-        <cylinderGeometry args={[0.18, 0.36, 4.1, 8]} />
-        <meshStandardMaterial color="#4e3b2a" roughness={0.96} />
-      </instancedMesh>
+      {hasGltfOlive && (
+        <GltfTreeGroup
+          urls={ASSET_MANIFEST.models.oliveTrees}
+          placements={gltfOlivePlacements}
+          targetHeight={5.8}
+        />
+      )}
 
-      <instancedMesh
-        ref={canopyRef}
-        args={[undefined, undefined, broadleafData.length * tuftsPerTree]}
-        castShadow
-        receiveShadow
-      >
-        <icosahedronGeometry args={[1.68, 1]} />
-        <meshStandardMaterial color="#ffffff" roughness={0.92} />
-      </instancedMesh>
+      {hasGltfBroadleaf ? (
+        <GltfTreeGroup
+          urls={ASSET_MANIFEST.models.broadleafTrees}
+          placements={gltfBroadleafPlacements}
+          targetHeight={7.6}
+        />
+      ) : (
+        <>
+          <instancedMesh ref={trunkRef} args={[undefined, undefined, broadleafData.length]} castShadow receiveShadow>
+            <cylinderGeometry args={[0.18, 0.36, 4.1, 8]} />
+            <meshStandardMaterial color="#4e3b2a" roughness={0.96} />
+          </instancedMesh>
+          <instancedMesh
+            ref={canopyRef}
+            args={[undefined, undefined, broadleafData.length * tuftsPerTree]}
+            castShadow
+            receiveShadow
+          >
+            <planeGeometry args={[3.4, 3.2]} />
+            <meshStandardMaterial
+              map={leafTex}
+              color="#ffffff"
+              alphaTest={0.35}
+              side={THREE.DoubleSide}
+              roughness={0.86}
+            />
+          </instancedMesh>
+        </>
+      )}
 
-      <instancedMesh ref={palmTrunkRef} args={[undefined, undefined, palmData.length]} castShadow>
-        <cylinderGeometry args={[0.14, 0.29, 7.6, 9]} />
-        <meshStandardMaterial color="#654d36" roughness={0.93} />
-      </instancedMesh>
-
-      <instancedMesh ref={palmFrondRef} args={[frondGeo, undefined, palmData.length * frondsPerPalm]} castShadow>
-        <meshStandardMaterial color="#ffffff" roughness={0.82} side={THREE.DoubleSide} />
-      </instancedMesh>
+      {hasGltfPalm ? (
+        <GltfTreeGroup
+          urls={ASSET_MANIFEST.models.palmTrees}
+          placements={gltfPalmPlacements}
+          targetHeight={9.6}
+        />
+      ) : (
+        <>
+          <instancedMesh ref={palmTrunkRef} args={[undefined, undefined, palmData.length]} castShadow>
+            <cylinderGeometry args={[0.14, 0.29, 7.6, 9]} />
+            <meshStandardMaterial color="#654d36" roughness={0.93} />
+          </instancedMesh>
+          <instancedMesh ref={palmFrondRef} args={[frondGeo, undefined, palmData.length * frondsPerPalm]} castShadow>
+            <meshStandardMaterial color="#ffffff" roughness={0.82} side={THREE.DoubleSide} />
+          </instancedMesh>
+        </>
+      )}
     </group>
   );
 }
@@ -234,23 +293,23 @@ function DistantSkyline() {
       hasSpire: boolean;
       hasCrown: boolean;
     }> = [];
-    const count = 140;
+    const count = 210;
     for (let i = 0; i < count; i++) {
-      const angle = (i / count) * Math.PI * 2 + (rand() - 0.5) * 0.04;
-      const radius = 160 + rand() * 88;
+      const angle = (i / count) * Math.PI * 2 + (rand() - 0.5) * 0.03;
+      const radius = 235 + rand() * 95;
       const x = Math.cos(angle) * radius;
       const z = Math.sin(angle) * radius;
-      const rearBoost = z < 0 ? 1.38 : 0.7;
-      const h = (16 + rand() * 58) * rearBoost;
+      const rearBoost = z < 0 ? 1.12 : 0.62;
+      const h = (14 + rand() * 40) * rearBoost;
       items.push({
         x,
         z,
-        w: 6.0 + rand() * 10.5,
-        d: 6.0 + rand() * 10.5,
+        w: 5.5 + rand() * 10.5,
+        d: 5.5 + rand() * 10.5,
         h,
         shade: rand(),
-        hasCrown: rand() > 0.35,
-        hasSpire: h > 46 && rand() > 0.42,
+        hasCrown: rand() > 0.28,
+        hasSpire: h > 34 && rand() > 0.42,
       });
     }
     return items;
@@ -269,24 +328,32 @@ function DistantSkyline() {
       dummy.scale.set(b.w, b.h, b.d);
       dummy.updateMatrix();
       baseRef.current!.setMatrixAt(i, dummy.matrix);
-      color.set(b.shade > 0.65 ? '#b3bcc6' : b.shade > 0.35 ? '#97a3b0' : '#c0c8d0');
+      color.set(
+        b.shade > 0.72
+          ? '#e2ebf4'
+          : b.shade > 0.44
+            ? '#cbdbe9'
+            : b.shade > 0.2
+              ? '#b9cce0'
+              : '#e0dad0'
+      );
       baseRef.current!.setColorAt(i, color);
 
       if (b.hasCrown) {
         dummy.position.set(b.x, b.h + 2.8, b.z);
-        dummy.scale.set(b.w * 0.66, 6.2, b.d * 0.66);
+        dummy.scale.set(b.w * 0.62, 6.2, b.d * 0.62);
         dummy.updateMatrix();
         crownRef.current!.setMatrixAt(ci++, dummy.matrix);
       }
 
       if (b.hasSpire) {
-        const sy = b.hasCrown ? b.h + 11 : b.h + 7;
+        const sy = b.hasCrown ? b.h + 9.5 : b.h + 5.5;
         dummy.position.set(b.x, sy, b.z);
-        dummy.scale.set(0.45, 11, 0.45);
+        dummy.scale.set(0.38, 10.5, 0.38);
         dummy.updateMatrix();
         spireRef.current!.setMatrixAt(si, dummy.matrix);
 
-        dummy.position.set(b.x, sy + 5.8, b.z);
+        dummy.position.set(b.x, sy + 5.6, b.z);
         dummy.scale.set(1, 1, 1);
         dummy.updateMatrix();
         beaconRef.current!.setMatrixAt(si, dummy.matrix);
@@ -309,7 +376,7 @@ function DistantSkyline() {
     const tod = sampleTimeOfDay(useAppStore.getState().timeOfDay, todRef.current);
     const glow = THREE.MathUtils.smoothstep(tod.nightFactor, 0.15, 0.9);
     if (matRef.current) {
-      matRef.current.emissiveIntensity = THREE.MathUtils.lerp(0.03, 1.85, glow);
+      matRef.current.emissiveIntensity = THREE.MathUtils.lerp(0.03, 2.35, glow);
     }
     if (beaconMatRef.current) {
       const blink = Math.sin(clock.getElapsedTime() * 2.2) > 0.25 ? 2.4 : 0.4;
@@ -327,8 +394,8 @@ function DistantSkyline() {
           emissiveMap={emissiveMap}
           emissive="#ffd08a"
           emissiveIntensity={0.04}
-          roughness={0.62}
-          metalness={0.28}
+          roughness={0.42}
+          metalness={0.48}
           toneMapped={false}
         />
       </instancedMesh>
@@ -364,8 +431,12 @@ function LandscapeLights() {
     const pts: Array<[number, number]> = [];
     for (let i = 0; i < 14; i++) {
       const a = (i / 14) * Math.PI * 2;
+      const bx = -0.6 + Math.cos(a) * 19.3;
+      const bz = 29 + Math.sin(a) * 19.3;
+      // Keep north driveway & lobby entrance glass wall completely clear of bollards
+      if (bz < 19.5) continue;
       if (Math.abs(Math.sin(a) - 1) < 0.25 && Math.abs(Math.cos(a)) < 0.42) continue;
-      pts.push([-0.6 + Math.cos(a) * 19.3, 29 + Math.sin(a) * 19.3]);
+      pts.push([bx, bz]);
     }
     for (let z = 52; z <= 94; z += 10.5) {
       pts.push([-9.2, z]);
@@ -419,6 +490,90 @@ function LandscapeLights() {
   );
 }
 
+function FlowerBeds() {
+  const hedgeRef = useRef<THREE.InstancedMesh>(null);
+  const meshRef = useRef<THREE.InstancedMesh>(null);
+  const { shrubs, blooms } = useMemo(() => {
+    const rand = makeSeededRandom(3456);
+    const sh: Array<{ x: number; z: number; s: number }> = [];
+    const out: Array<{ x: number; z: number; s: number; color: string }> = [];
+    const colors = ['#FBF8F3', '#F28B72', '#9B6BD6', '#FF6F61', '#FFFFFF', '#B085E8'];
+    for (let i = 0; i < 64; i++) {
+      const a = (i / 64) * Math.PI * 2;
+      if (Math.abs(Math.sin(a) - 1) < 0.25 && Math.abs(Math.cos(a)) < 0.45) continue;
+      const r = 20.1 + rand() * 0.8;
+      const bx = -0.6 + Math.cos(a) * r;
+      const bz = 29 + Math.sin(a) * r;
+      // Keep the entire porte-cochère driveway and lobby glass entrance clear of shrubs/flowers!
+      if (bz < 19.5) continue;
+      sh.push({ x: bx, z: bz, s: 0.72 + rand() * 0.38 });
+      for (let k = 0; k < 3; k++) {
+        out.push({
+          x: bx + (rand() - 0.5) * 0.9,
+          z: bz + (rand() - 0.5) * 0.9,
+          s: 0.14 + rand() * 0.1,
+          color: colors[(i + k) % colors.length],
+        });
+      }
+    }
+    for (let z = 49; z <= 82; z += 2.1) {
+      sh.push({ x: -9.5, z, s: 0.68 + rand() * 0.28 });
+      sh.push({ x: 8.3, z, s: 0.68 + rand() * 0.28 });
+      out.push({ x: -9.5 + (rand() - 0.5) * 0.5, z, s: 0.15, color: colors[Math.floor(rand() * colors.length)] });
+      out.push({ x: 8.3 + (rand() - 0.5) * 0.5, z, s: 0.15, color: colors[Math.floor(rand() * colors.length)] });
+    }
+    return { shrubs: sh, blooms: out };
+  }, []);
+
+  useEffect(() => {
+    const dummy = new THREE.Object3D();
+    const col = new THREE.Color();
+    if (hedgeRef.current) {
+      shrubs.forEach((b, i) => {
+        dummy.position.set(b.x, b.s * 0.35, b.z);
+        dummy.rotation.set(0, i * 0.7, 0);
+        dummy.scale.set(b.s * 1.25, b.s * 0.68, b.s * 1.15);
+        dummy.updateMatrix();
+        hedgeRef.current!.setMatrixAt(i, dummy.matrix);
+        col.set(i % 2 === 0 ? '#4B8232' : '#5E983C');
+        hedgeRef.current!.setColorAt(i, col);
+      });
+      hedgeRef.current.instanceMatrix.needsUpdate = true;
+      if (hedgeRef.current.instanceColor) hedgeRef.current.instanceColor.needsUpdate = true;
+    }
+    if (meshRef.current) {
+      blooms.forEach((f, i) => {
+        dummy.position.set(f.x, f.s * 2.4 + 0.28, f.z);
+        dummy.scale.set(f.s * 1.35, f.s * 0.85, f.s * 1.35);
+        dummy.updateMatrix();
+        meshRef.current!.setMatrixAt(i, dummy.matrix);
+        col.set(f.color);
+        meshRef.current!.setColorAt(i, col);
+      });
+      meshRef.current.instanceMatrix.needsUpdate = true;
+      if (meshRef.current.instanceColor) meshRef.current.instanceColor.needsUpdate = true;
+    }
+  }, [shrubs, blooms]);
+
+  return (
+    <group name="garden-beds">
+      <instancedMesh ref={hedgeRef} args={[undefined, undefined, shrubs.length]} castShadow receiveShadow>
+        <dodecahedronGeometry args={[0.72, 1]} />
+        <meshStandardMaterial color="#ffffff" roughness={0.9} />
+      </instancedMesh>
+      <instancedMesh ref={meshRef} args={[undefined, undefined, blooms.length]}>
+        <dodecahedronGeometry args={[1, 0]} />
+        <meshStandardMaterial color="#ffffff" roughness={0.75} />
+      </instancedMesh>
+      {/* Curved stone garden walkway flanking the left olive promenade */}
+      <mesh rotation={[-Math.PI / 2, 0, -0.35]} position={[-22, 0.045, 22]} receiveShadow>
+        <planeGeometry args={[2.8, 22]} />
+        <meshStandardMaterial color="#E6DEC9" roughness={0.78} />
+      </mesh>
+    </group>
+  );
+}
+
 export function Environment() {
   const grassTex = useMemo(() => getGrassTexture(), []);
   const asphaltTex = useMemo(() => getAsphaltTexture(), []);
@@ -426,19 +581,19 @@ export function Environment() {
 
   return (
     <group name="site-environment">
-      {/* Deep rich natural olive/moss golf turf (NO neon pastel lime!) */}
+      {/* Natural deep green parkland turf (no bright neon stripes) */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]} receiveShadow>
         <circleGeometry args={[580, 72]} />
-        <meshStandardMaterial map={grassTex} color="#586e3e" roughness={0.97} />
+        <meshStandardMaterial map={grassTex} color="#ffffff" roughness={0.96} />
       </mesh>
 
       <mesh rotation={[-Math.PI / 2, 0, 0.45]} position={[-42, 0.03, 18]} receiveShadow>
         <circleGeometry args={[40, 44]} />
-        <meshStandardMaterial color="#4e6435" roughness={0.95} />
+        <meshStandardMaterial color="#426b2c" roughness={0.94} />
       </mesh>
       <mesh rotation={[-Math.PI / 2, 0, -0.3]} position={[46, 0.03, 12]} receiveShadow>
         <circleGeometry args={[34, 40]} />
-        <meshStandardMaterial color="#526939" roughness={0.95} />
+        <meshStandardMaterial color="#487331" roughness={0.94} />
       </mesh>
 
       {[
@@ -449,95 +604,104 @@ export function Environment() {
         <group key={i} position={[x, 0.045, z]} rotation={[0, rot, 0]}>
           <mesh rotation={[-Math.PI / 2, 0, 0]} scale={[rx, rz, 1]} receiveShadow>
             <circleGeometry args={[1, 24]} />
-            <meshStandardMaterial color="#cfc3a5" roughness={0.98} />
+            <meshStandardMaterial color="#E6D6B0" roughness={0.96} />
           </mesh>
         </group>
       ))}
 
+      {/* Turquoise reflective lake #2FA7B8 */}
       <group position={[-48, 0.06, -26]}>
         <mesh rotation={[-Math.PI / 2, 0, -0.25]} scale={[27, 17, 1]} receiveShadow>
           <circleGeometry args={[1, 48]} />
           <meshPhysicalMaterial
-            color="#22586b"
-            roughness={0.08}
-            metalness={0.3}
-            reflectivity={0.95}
-            clearcoat={0.85}
+            color="#2FA7B8"
+            roughness={0.07}
+            metalness={0.28}
+            reflectivity={0.96}
+            clearcoat={0.9}
           />
         </mesh>
         <mesh rotation={[-Math.PI / 2, 0, -0.25]} position={[0, -0.02, 0]} scale={[28.4, 18.2, 1]}>
           <ringGeometry args={[0.93, 1.0, 48]} />
-          <meshStandardMaterial color="#b5aa8c" roughness={0.95} />
+          <meshStandardMaterial color="#D8C9A6" roughness={0.92} />
         </mesh>
       </group>
 
       <mesh rotation={[-Math.PI / 2, 0, 0.2]} position={[52, 0.05, -38]} scale={[22, 13, 1]}>
         <circleGeometry args={[1, 36]} />
-        <meshPhysicalMaterial color="#276073" roughness={0.1} metalness={0.28} />
+        <meshPhysicalMaterial color="#2FA7B8" roughness={0.08} metalness={0.26} clearcoat={0.85} />
       </mesh>
 
       <group name="arrival-road">
+        {/* True medium slate asphalt #4A4D52 (neutral grain map + direct color) */}
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-0.6, 0.04, 29]} receiveShadow>
           <circleGeometry args={[17.8, 56]} />
-          <meshStandardMaterial map={asphaltTex} color="#3a3d42" roughness={0.93} />
+          <meshStandardMaterial map={asphaltTex} color="#5e6269" roughness={0.88} />
         </mesh>
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-0.6, 0.052, 29]}>
           <ringGeometry args={[12.8, 13.0, 56]} />
-          <meshStandardMaterial color="#c9c2b4" roughness={0.9} transparent opacity={0.55} />
+          <meshStandardMaterial color="#e8e2d5" roughness={0.86} transparent opacity={0.7} />
         </mesh>
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-0.6, 0.06, 29]}>
           <ringGeometry args={[17.6, 18.7, 56]} />
-          <meshStandardMaterial color="#ddd5c7" roughness={0.78} />
+          <meshStandardMaterial color="#EBE3D2" roughness={0.74} />
         </mesh>
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-0.6, 0.038, 86]} receiveShadow>
           <planeGeometry args={[14, 80]} />
-          <meshStandardMaterial map={asphaltTex} color="#3a3d42" roughness={0.93} />
+          <meshStandardMaterial map={asphaltTex} color="#5e6269" roughness={0.88} />
         </mesh>
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.032, 62]} receiveShadow>
           <planeGeometry args={[320, 10]} />
-          <meshStandardMaterial map={asphaltTex} color="#383b40" roughness={0.94} />
+          <meshStandardMaterial map={asphaltTex} color="#5e6269" roughness={0.88} />
         </mesh>
         {[-7.9, 6.7].map((cx) => (
           <mesh key={cx} rotation={[-Math.PI / 2, 0, 0]} position={[cx, 0.055, 87]}>
             <planeGeometry args={[0.7, 79]} />
-            <meshStandardMaterial color="#d8d0c2" roughness={0.85} />
+            <meshStandardMaterial color="#E6DEC9" roughness={0.82} />
           </mesh>
         ))}
 
-        {/* Wet mosaic-tiled turquoise fountain basin */}
+        {/* Turquoise mosaic fountain basin #2FA7B8 */}
         <group position={[-0.6, 0, 29]}>
           <mesh position={[0, 0.25, 0]} receiveShadow castShadow>
             <cylinderGeometry args={[8.4, 8.65, 0.5, 48]} />
-            <meshStandardMaterial color="#e4ddd0" roughness={0.55} />
+            <meshStandardMaterial color="#F1E9DA" roughness={0.5} />
           </mesh>
           <mesh position={[0, 0.51, 0]} rotation={[Math.PI / 2, 0, 0]}>
             <torusGeometry args={[7.85, 0.42, 12, 56]} />
-            <meshStandardMaterial color="#dfd6c7" roughness={0.48} />
+            <meshStandardMaterial color="#EAE1D1" roughness={0.44} />
           </mesh>
           <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.505, 0]}>
             <circleGeometry args={[7.5, 48]} />
             <meshStandardMaterial
               map={poolTileTex}
-              color="#22a2b5"
-              roughness={0.22}
-              metalness={0.14}
+              color="#2FA7B8"
+              roughness={0.18}
+              metalness={0.18}
             />
           </mesh>
           <mesh position={[0, 0.9, 0]} castShadow>
             <cylinderGeometry args={[0.85, 1.38, 1.4, 28]} />
-            <meshStandardMaterial color="#d2c9ba" roughness={0.52} />
+            <meshStandardMaterial color="#E2D8C7" roughness={0.48} />
           </mesh>
         </group>
 
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-0.6, 0.05, 14]} receiveShadow>
           <planeGeometry args={[35, 14]} />
-          <meshStandardMaterial color="#d6ccbc" roughness={0.75} />
+          <meshStandardMaterial color="#E6DEC9" roughness={0.72} />
         </mesh>
+
+        {/* White, coral & purple flower beds blooming around the arrival drive */}
+        <FlowerBeds />
       </group>
 
       <InstancedTrees />
       <LandscapeLights />
-      <DistantSkyline />
+      {ASSET_MANIFEST.skylineBackdrop ? (
+        <SkylineBackdropRing url={ASSET_MANIFEST.skylineBackdrop} />
+      ) : (
+        <DistantSkyline />
+      )}
     </group>
   );
 }

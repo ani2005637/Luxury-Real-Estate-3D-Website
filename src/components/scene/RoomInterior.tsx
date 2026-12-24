@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { ASSET_MANIFEST, type PanoramaEntry } from '../../config/assets';
 import { getUnitById, type RoomData } from '../../config/site';
 import { useAppStore } from '../../store/useAppStore';
+import { HotspotPin } from '../ui/HotspotPin';
 
 interface LookControlsProps {
   room: RoomData;
@@ -37,12 +38,21 @@ function PanoramaLookControls({ room, mode }: LookControlsProps) {
     gl.setRenderTarget(null);
     gsap.killTweensOf(camera.position);
     gsap.killTweensOf(camera.rotation);
+    gsap.killTweensOf(camera);
     camera.up.set(0, 1, 0);
     camera.position.set(0, 0, 0);
     camera.rotation.set(0, 0, 0);
+
+    // Subtle cinematic zoom-in arrival when switching rooms
     const pCam = camera as THREE.PerspectiveCamera;
-    pCam.fov = defaultFov;
+    pCam.fov = Math.min(72, defaultFov + 7);
     pCam.updateProjectionMatrix();
+    gsap.to(pCam, {
+      fov: defaultFov,
+      duration: 0.55,
+      ease: 'power2.out',
+      onUpdate: () => pCam.updateProjectionMatrix(),
+    });
 
     yawRef.current = 0;
     pitchRef.current = 0;
@@ -212,10 +222,21 @@ export function RoomInterior() {
   const unit = getUnitById(selectedFloorId);
   const room = unit.rooms.find((r) => r.id === activeRoomId) ?? unit.rooms[0];
 
-  const entry: PanoramaEntry = ASSET_MANIFEST.panoramas[room.id] ?? {
-    url: '/assets/pano-14b-living.jpg',
-    mode: 'wide',
+  // Resolve unique room render first, then fall back cleanly by room type across all floors (16A, 15B, 12A, 11B, 09A, 06B, PH19)
+  const fallbackByType = (): PanoramaEntry => {
+    const id = room.id.toLowerCase();
+    if (id.endsWith('-sky-spa')) return { url: '/assets/preview-ph20.jpg', mode: 'wide' };
+    if (id.endsWith('-grand-salon')) return { url: '/assets/pano-ph20-grand-salon.jpg', mode: 'wide' };
+    if (id.endsWith('-dining')) return { url: '/assets/pano-ph20-dining.jpg', mode: 'wide' };
+    if (id.endsWith('-suite')) return { url: '/assets/pano-ph20-suite.jpg', mode: 'wide' };
+    if (id.endsWith('-master')) return { url: '/assets/pano-14b-master.jpg', mode: 'wide' };
+    if (id.endsWith('-kitchen')) return { url: '/assets/pano-14b-kitchen.jpg', mode: 'wide' };
+    if (id.endsWith('-guest')) return { url: '/assets/pano-14b-guest.jpg', mode: 'wide' };
+    if (id.endsWith('-spa')) return { url: '/assets/pano-14b-spa.jpg', mode: 'wide' };
+    return { url: '/assets/pano-14b-living.jpg', mode: 'wide' };
   };
+
+  const entry: PanoramaEntry = ASSET_MANIFEST.panoramas[room.id] ?? fallbackByType();
 
   return (
     <group name={`room-tour-${room.id}`}>
@@ -223,22 +244,22 @@ export function RoomInterior() {
       <PanoramaLookControls room={room} mode={entry.mode} />
       <PhotorealPanoramaSurface entry={entry} />
 
-      {/* Clickable 3D navigation hotspot pills projected smoothly inside the room */}
+      {/* Compact Round 3 numbered room dots linking to adjacent rooms */}
       {!bookingOpen &&
         room.hotspots.map((hs, idx) => {
+          const targetRoom = unit.rooms.find((r) => r.id === hs.targetRoomId);
+          const num = targetRoom?.number ?? String(idx + 2).padStart(2, '0');
           const total = room.hotspots.length;
-          const xSpread = total === 1 ? 0 : (idx / (total - 1) - 0.5) * 6.2;
-          const yOffset = -0.35 + (idx % 2) * 0.25;
+          const xSpread = total === 1 ? 0 : (idx / (total - 1) - 0.5) * 5.6;
+          const yOffset = -0.3 + (idx % 2) * 0.25;
           return (
             <Html key={hs.id} position={[xSpread, yOffset, -8.5]} center style={{ pointerEvents: 'auto' }}>
-              <button
-                type="button"
+              <HotspotPin
+                variant="room"
+                number={num}
+                label={hs.label}
                 onClick={() => enterRoom(hs.targetRoomId)}
-                className="glass-panel group flex select-none items-center gap-2 whitespace-nowrap rounded-full border border-[#F2EDE3]/35 px-3.5 py-1.5 text-[11px] font-medium tracking-[0.04em] text-[#F2EDE3] shadow-xl transition-all hover:scale-105 hover:border-[#C19A45] hover:bg-[#14213D]/95"
-              >
-                <span className="h-2 w-2 rounded-full bg-[#C19A45] shadow-[0_0_8px_rgba(193,154,69,0.9)]" />
-                <span>{hs.label}</span>
-              </button>
+              />
             </Html>
           );
         })}
