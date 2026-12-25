@@ -193,8 +193,8 @@ export function SkyAndLighting() {
     }
 
     gl.toneMappingExposure = tod.exposure;
-    // Keep reflections luminous during daytime so blue glass & water pop
-    scene.environmentIntensity = THREE.MathUtils.lerp(1.28, 0.28, tod.nightFactor);
+    // Keep glass reflections luminous in daylight and subtly present at blue-hour dusk
+    scene.environmentIntensity = THREE.MathUtils.lerp(1.28, 0.44, tod.nightFactor);
   });
 
   return (

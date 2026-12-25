@@ -19,7 +19,7 @@ export function TopNav() {
   const isArrivalActive = viewMode === 'arrival';
 
   const linkClass = (active: boolean) =>
-    `relative inline-flex items-center whitespace-nowrap px-2.5 py-1.5 text-[12px] font-medium leading-none tracking-[0.02em] transition-colors sm:px-3 sm:text-[13px] ${
+    `relative inline-flex min-h-[38px] items-center whitespace-nowrap px-2.5 py-2 text-[12px] font-medium leading-none tracking-[0.02em] transition-colors sm:px-3 sm:text-[13px] ${
       active
         ? 'text-[#14213D]'
         : 'text-[#14213D]/60 hover:text-[#14213D]'
@@ -72,7 +72,7 @@ export function TopNav() {
         <button
           type="button"
           onClick={() => openBooking()}
-          className="whitespace-nowrap rounded-full bg-[#14213D] px-4 py-2 text-[12px] font-medium leading-none tracking-[0.02em] text-[#F2EDE3] shadow-[0_4px_14px_rgba(20,33,61,0.28)] transition-all hover:bg-[#1E2F54] active:scale-[0.98] sm:px-5 sm:py-2.5 sm:text-[13px]"
+          className="inline-flex min-h-[38px] items-center whitespace-nowrap rounded-full bg-[#14213D] px-4 py-2 text-[12px] font-medium leading-none tracking-[0.02em] text-[#F2EDE3] shadow-[0_4px_14px_rgba(20,33,61,0.28)] transition-all hover:bg-[#1E2F54] active:scale-[0.98] sm:px-5 sm:py-2.5 sm:text-[13px]"
         >
           <span className="sm:hidden">Book</span>
           <span className="hidden sm:inline">Book a viewing</span>

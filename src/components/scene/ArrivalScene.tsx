@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { Html } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -36,6 +36,12 @@ function AnimatedFountain() {
     return geos;
   }, []);
 
+  useEffect(() => {
+    return () => {
+      arcGeometries.forEach((g) => g.dispose());
+    };
+  }, [arcGeometries]);
+
   const arcFlowTexture = useMemo(() => {
     const canvas = document.createElement('canvas');
     canvas.width = 256;
@@ -56,6 +62,12 @@ function AnimatedFountain() {
     arcTexRef.current = t;
     return t;
   }, []);
+
+  useEffect(() => {
+    return () => {
+      arcFlowTexture.dispose();
+    };
+  }, [arcFlowTexture]);
 
   // Fine mist spray strictly for the tall center plume + gentle splash mist
   const centerParticles = 420;
@@ -84,12 +96,18 @@ function AnimatedFountain() {
     return new THREE.CanvasTexture(canvas);
   }, []);
 
+  useEffect(() => {
+    return () => {
+      sprayTexture.dispose();
+    };
+  }, [sprayTexture]);
+
   useFrame(({ clock }) => {
     const t = clock.getElapsedTime();
     const tod = sampleTimeOfDay(useAppStore.getState().timeOfDay, todRef.current);
     const night = THREE.MathUtils.smoothstep(tod.nightFactor, 0.12, 0.85);
     if (ringLedMatRef.current) {
-      ringLedMatRef.current.emissiveIntensity = THREE.MathUtils.lerp(0.12, 2.2, night);
+      ringLedMatRef.current.emissiveIntensity = THREE.MathUtils.lerp(0.08, 1.15, night);
     }
 
     if (arcTexRef.current) {
@@ -143,15 +161,15 @@ function AnimatedFountain() {
         <meshStandardMaterial color="#F5EFE3" roughness={0.4} />
       </mesh>
 
-      {/* Underwater LED uplight ring */}
+      {/* Subtle sea-glass underwater LED uplight ring (tasteful, zero neon overload) */}
       <mesh position={[0, 0.52, 0]} rotation={[Math.PI / 2, 0, 0]}>
-        <torusGeometry args={[2.55, 0.08, 8, 40]} />
+        <torusGeometry args={[2.55, 0.065, 8, 40]} />
         <meshStandardMaterial
           ref={ringLedMatRef}
-          color="#a8f0ff"
-          emissive="#4ad8f5"
-          emissiveIntensity={0.12}
-          toneMapped={false}
+          color="#6dc1d1"
+          emissive="#2f98ad"
+          emissiveIntensity={0.08}
+          toneMapped
         />
       </mesh>
 
@@ -208,45 +226,97 @@ function AnimatedFountain() {
 }
 
 /**
- * Smooth aerodynamic luxury car body extruded from an authentic side-profile curve.
+ * Three-layer luxury car geometry built in exact ground-relative coordinates:
+ * - Lower body chassis stops cleanly at the beltline (no box swallowing the glass!)
+ * - Dark wraparound tinted glass greenhouse sits completely exposed above the beltline
+ * - Painted roof cap and subtle side pillars crown the cabin realistically
+ * Extrude depth is centered ONLY on Z before rotateY(+PI/2), so shape x -> -Z, y -> Y.
  */
-function buildCarBodyGeometry(isSuv: boolean): THREE.ExtrudeGeometry {
-  const shape = new THREE.Shape();
-  if (isSuv) {
-    shape.moveTo(-2.35, 0.34);
-    shape.lineTo(-2.35, 0.88);
-    shape.quadraticCurveTo(-2.28, 1.05, -2.02, 1.1);
-    shape.lineTo(-1.1, 1.12);
-    shape.quadraticCurveTo(-0.4, 1.18, 0.05, 1.62);
-    shape.lineTo(1.72, 1.64);
-    shape.quadraticCurveTo(2.18, 1.56, 2.28, 1.15);
-    shape.lineTo(2.35, 0.65);
-    shape.quadraticCurveTo(2.35, 0.34, 2.08, 0.34);
-    shape.closePath();
-  } else {
-    shape.moveTo(-2.4, 0.3);
-    shape.lineTo(-2.38, 0.72);
-    shape.quadraticCurveTo(-2.22, 0.92, -1.85, 0.96);
-    shape.lineTo(-0.98, 0.98);
-    shape.quadraticCurveTo(-0.4, 1.42, 0.2, 1.44);
-    shape.lineTo(0.88, 1.4);
-    shape.quadraticCurveTo(1.55, 1.06, 2.08, 0.94);
-    shape.quadraticCurveTo(2.34, 0.86, 2.36, 0.56);
-    shape.lineTo(2.32, 0.3);
-    shape.closePath();
-  }
+function extrudeCenteredSideProfile(
+  shape: THREE.Shape,
+  depth: number,
+  bevelThickness: number,
+  bevelSize: number,
+  bevelSegments: number,
+  curveSegments = 16
+): THREE.ExtrudeGeometry {
   const geo = new THREE.ExtrudeGeometry(shape, {
-    depth: 1.72,
+    depth,
     bevelEnabled: true,
-    bevelThickness: 0.14,
-    bevelSize: 0.08,
-    bevelSegments: 4,
-    curveSegments: 16,
+    bevelThickness,
+    bevelSize,
+    bevelSegments,
+    curveSegments,
   });
-  geo.center();
-  // Orient front of vehicle along +Z
+  geo.translate(0, 0, -depth * 0.5);
   geo.rotateY(Math.PI / 2);
   return geo;
+}
+
+function buildCarLowerBodyGeometry(isSuv: boolean): THREE.ExtrudeGeometry {
+  const shape = new THREE.Shape();
+  if (isSuv) {
+    // Front bumper at x = -2.32 (+Z world), rear bumper at x = +2.30 (-Z world)
+    shape.moveTo(-2.14, 0.34);
+    shape.lineTo(-2.32, 0.56);
+    shape.lineTo(-2.3, 0.96);
+    shape.quadraticCurveTo(-2.18, 1.09, -1.86, 1.11);
+    shape.lineTo(-0.92, 1.12);
+    shape.lineTo(2.04, 1.12);
+    shape.quadraticCurveTo(2.26, 1.08, 2.3, 0.88);
+    shape.lineTo(2.26, 0.44);
+    shape.quadraticCurveTo(2.2, 0.34, 1.98, 0.34);
+    shape.closePath();
+  } else {
+    shape.moveTo(-2.16, 0.28);
+    shape.lineTo(-2.35, 0.5);
+    shape.lineTo(-2.3, 0.78);
+    shape.quadraticCurveTo(-2.12, 0.91, -1.78, 0.93);
+    shape.lineTo(-0.92, 0.94);
+    shape.lineTo(1.74, 0.95);
+    shape.quadraticCurveTo(2.22, 0.91, 2.3, 0.7);
+    shape.lineTo(2.26, 0.38);
+    shape.quadraticCurveTo(2.18, 0.28, 1.96, 0.28);
+    shape.closePath();
+  }
+  return extrudeCenteredSideProfile(shape, 1.72, 0.12, 0.06, 4, 18);
+}
+
+function buildCarGreenhouseGeometry(isSuv: boolean): THREE.ExtrudeGeometry {
+  const s = new THREE.Shape();
+  if (isSuv) {
+    // Starts cleanly at the beltline y = 1.08 and sweeps up to the roof at y = 1.62
+    s.moveTo(-0.92, 1.08);
+    s.quadraticCurveTo(-0.56, 1.44, -0.22, 1.62);
+    s.lineTo(1.72, 1.62);
+    s.quadraticCurveTo(2.02, 1.48, 2.1, 1.08);
+    s.closePath();
+  } else {
+    s.moveTo(-0.92, 0.9);
+    s.quadraticCurveTo(-0.46, 1.26, -0.02, 1.37);
+    s.lineTo(0.84, 1.37);
+    s.quadraticCurveTo(1.38, 1.22, 1.72, 0.9);
+    s.closePath();
+  }
+  return extrudeCenteredSideProfile(s, 1.56, 0.075, 0.025, 2, 16);
+}
+
+function buildCarRoofGeometry(isSuv: boolean): THREE.ExtrudeGeometry {
+  const s = new THREE.Shape();
+  if (isSuv) {
+    s.moveTo(-0.28, 1.58);
+    s.quadraticCurveTo(-0.08, 1.7, 0.18, 1.71);
+    s.lineTo(1.66, 1.71);
+    s.quadraticCurveTo(1.88, 1.68, 1.92, 1.57);
+    s.closePath();
+  } else {
+    s.moveTo(-0.08, 1.33);
+    s.quadraticCurveTo(0.18, 1.44, 0.42, 1.44);
+    s.lineTo(0.82, 1.44);
+    s.quadraticCurveTo(1.02, 1.42, 1.08, 1.32);
+    s.closePath();
+  }
+  return extrudeCenteredSideProfile(s, 1.52, 0.08, 0.02, 2, 14);
 }
 
 interface LuxuryCarProps {
@@ -256,6 +326,7 @@ interface LuxuryCarProps {
   isSuv?: boolean;
   headlightMat: THREE.MeshStandardMaterial;
   taillightMat: THREE.MeshStandardMaterial;
+  contactShadowTex: THREE.CanvasTexture;
 }
 
 function LuxuryCar({
@@ -265,70 +336,161 @@ function LuxuryCar({
   isSuv = false,
   headlightMat,
   taillightMat,
+  contactShadowTex,
 }: LuxuryCarProps) {
-  const bodyGeo = useMemo(() => buildCarBodyGeometry(isSuv), [isSuv]);
+  const bodyGeo = useMemo(() => buildCarLowerBodyGeometry(isSuv), [isSuv]);
+  const glassGeo = useMemo(() => buildCarGreenhouseGeometry(isSuv), [isSuv]);
+  const roofGeo = useMemo(() => buildCarRoofGeometry(isSuv), [isSuv]);
+
+  useEffect(() => {
+    return () => {
+      bodyGeo.dispose();
+      glassGeo.dispose();
+      roofGeo.dispose();
+    };
+  }, [bodyGeo, glassGeo, roofGeo]);
+
+  const frontZ = isSuv ? 2.38 : 2.41;
+  const rearZ = isSuv ? -2.36 : -2.36;
+  const wheelY = isSuv ? 0.38 : 0.35;
+  const wheelR = isSuv ? 0.39 : 0.36;
+  const isLightPaint = bodyColor.toLowerCase() === '#f5f3ee';
 
   return (
     <group position={position} rotation={[0, rotationY, 0]}>
-      {/* Smooth aerodynamic painted shell */}
-      <mesh
-        geometry={bodyGeo}
-        position={[0, isSuv ? 1.02 : 0.88, 0]}
-        castShadow
-        receiveShadow
-      >
-        <meshPhysicalMaterial
-          color={bodyColor}
-          roughness={0.16}
-          metalness={0.58}
-          clearcoat={1.0}
-          clearcoatRoughness={0.05}
+      {/* Soft grounded contact shadow anchoring tires and chassis firmly to the asphalt */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.012, 0]}>
+        <planeGeometry args={[2.95, 5.85]} />
+        <meshBasicMaterial
+          map={contactShadowTex}
+          transparent
+          opacity={0.78}
+          depthWrite={false}
         />
       </mesh>
 
-      {/* Dark tinted wraparound window band */}
-      <mesh position={[0, isSuv ? 1.32 : 1.12, isSuv ? -0.32 : -0.18]}>
-        <boxGeometry args={[1.76, isSuv ? 0.36 : 0.28, isSuv ? 2.55 : 2.15]} />
-        <meshPhysicalMaterial color="#18212b" roughness={0.06} metalness={0.7} clearcoat={1.0} />
+      {/* Layer 1: Sculpted lower painted body shell (beltline down) */}
+      <mesh geometry={bodyGeo} castShadow receiveShadow>
+        <meshPhysicalMaterial
+          color={bodyColor}
+          roughness={isLightPaint ? 0.24 : 0.19}
+          metalness={isLightPaint ? 0.32 : 0.56}
+          clearcoat={0.92}
+          clearcoatRoughness={0.08}
+        />
       </mesh>
+
+      {/* Layer 2: Exposed glossy wraparound dark tinted glass greenhouse */}
+      <mesh geometry={glassGeo}>
+        <meshPhysicalMaterial
+          color="#131c26"
+          roughness={0.06}
+          metalness={0.78}
+          clearcoat={1.0}
+          clearcoatRoughness={0.04}
+          envMapIntensity={1.25}
+        />
+      </mesh>
+
+      {/* Layer 3: Painted roof cap matching body color */}
+      <mesh geometry={roofGeo} castShadow>
+        <meshPhysicalMaterial
+          color={bodyColor}
+          roughness={isLightPaint ? 0.24 : 0.19}
+          metalness={isLightPaint ? 0.32 : 0.54}
+          clearcoat={0.92}
+          clearcoatRoughness={0.08}
+        />
+      </mesh>
+
+      {/* Thin gloss-black / body-tone side pillar accents for authentic glazing separation */}
+      {[-0.845, 0.845].map((px) => (
+        <group key={px}>
+          {/* Subtle B-pillar divider */}
+          <mesh position={[px, isSuv ? 1.36 : 1.15, isSuv ? -0.15 : -0.18]}>
+            <boxGeometry args={[0.04, isSuv ? 0.48 : 0.38, 0.1]} />
+            <meshStandardMaterial color="#101419" roughness={0.22} metalness={0.55} />
+          </mesh>
+          {/* Thin C-pillar body trim */}
+          <mesh
+            position={[px, isSuv ? 1.35 : 1.13, isSuv ? -1.86 : -1.24]}
+            rotation={[isSuv ? -0.22 : -0.68, 0, 0]}
+          >
+            <boxGeometry args={[0.055, isSuv ? 0.54 : 0.46, isSuv ? 0.24 : 0.18]} />
+            <meshPhysicalMaterial
+              color={bodyColor}
+              roughness={0.2}
+              metalness={0.5}
+              clearcoat={0.9}
+            />
+          </mesh>
+        </group>
+      ))}
+
+      {/* Subtle side wing mirrors */}
+      {[-0.96, 0.96].map((mx) => (
+        <mesh key={mx} position={[mx, isSuv ? 1.16 : 0.98, 0.58]}>
+          <boxGeometry args={[0.18, 0.1, 0.14]} />
+          <meshStandardMaterial color={bodyColor} roughness={0.22} metalness={0.55} />
+        </mesh>
+      ))}
 
       {/* Sculpted dark front grille */}
-      <mesh position={[0, 0.64, isSuv ? 2.38 : 2.42]}>
-        <boxGeometry args={[1.18, 0.24, 0.08]} />
-        <meshStandardMaterial color="#18181b" roughness={0.4} metalness={0.8} />
+      <mesh position={[0, isSuv ? 0.68 : 0.56, frontZ + 0.01]}>
+        <boxGeometry args={[1.22, isSuv ? 0.3 : 0.22, 0.07]} />
+        <meshStandardMaterial color="#141619" roughness={0.38} metalness={0.82} />
+      </mesh>
+      {/* Subtle chrome/satin lower splitter trim */}
+      <mesh position={[0, isSuv ? 0.46 : 0.38, frontZ + 0.01]}>
+        <boxGeometry args={[1.48, 0.05, 0.06]} />
+        <meshStandardMaterial color="#d2d5da" roughness={0.25} metalness={0.88} />
       </mesh>
 
-      {/* Alloy multi-spoke wheels */}
+      {/* Alloy multi-spoke wheels with dark arch liners behind tires */}
       {[
-        [-0.94, 0.36, 1.44],
-        [0.94, 0.36, 1.44],
-        [-0.94, 0.36, -1.42],
-        [0.94, 0.36, -1.42],
+        [-0.94, wheelY, 1.42],
+        [0.94, wheelY, 1.42],
+        [-0.94, wheelY, -1.4],
+        [0.94, wheelY, -1.4],
       ].map(([wx, wy, wz], i) => (
         <group key={i} position={[wx, wy, wz]} rotation={[0, 0, Math.PI / 2]}>
+          <mesh position={[0, wx < 0 ? -0.14 : 0.14, 0]}>
+            <cylinderGeometry args={[wheelR + 0.05, wheelR + 0.05, 0.1, 20]} />
+            <meshStandardMaterial color="#111214" roughness={0.9} />
+          </mesh>
           <mesh castShadow>
-            <cylinderGeometry args={[0.37, 0.37, 0.25, 22]} />
+            <cylinderGeometry args={[wheelR, wheelR, 0.25, 22]} />
             <meshStandardMaterial color="#18181a" roughness={0.85} />
           </mesh>
           <mesh>
-            <cylinderGeometry args={[0.24, 0.24, 0.27, 16]} />
-            <meshStandardMaterial color="#d8dade" roughness={0.22} metalness={0.88} />
+            <cylinderGeometry args={[wheelR * 0.66, wheelR * 0.66, 0.27, 16]} />
+            <meshStandardMaterial color="#d8dade" roughness={0.2} metalness={0.9} />
           </mesh>
           <mesh>
-            <cylinderGeometry args={[0.08, 0.08, 0.29, 10]} />
+            <cylinderGeometry args={[0.085, 0.085, 0.29, 10]} />
             <meshStandardMaterial color="#2b2d30" roughness={0.4} metalness={0.7} />
           </mesh>
         </group>
       ))}
 
-      {/* Continuous sleek LED DRL headlight bar */}
-      <mesh position={[0, isSuv ? 0.86 : 0.72, isSuv ? 2.41 : 2.44]} material={headlightMat}>
-        <boxGeometry args={[1.6, 0.06, 0.04]} />
+      {/* Recessed dark headlight housing bezel so DRL pops razor-sharp even on white SUV paint */}
+      <mesh position={[0, isSuv ? 0.94 : 0.74, frontZ + 0.005]}>
+        <boxGeometry args={[1.76, 0.13, 0.05]} />
+        <meshStandardMaterial color="#14181f" roughness={0.32} metalness={0.65} />
       </mesh>
 
-      {/* Continuous sleek ruby taillight blade */}
-      <mesh position={[0, isSuv ? 0.94 : 0.78, isSuv ? -2.38 : -2.4]} material={taillightMat}>
-        <boxGeometry args={[1.56, 0.055, 0.04]} />
+      {/* Continuous sleek LED DRL headlight bar */}
+      <mesh position={[0, isSuv ? 0.94 : 0.74, frontZ + 0.032]} material={headlightMat}>
+        <boxGeometry args={[1.64, 0.055, 0.035]} />
+      </mesh>
+
+      {/* Dark recessed rear light bar housing + sleek ruby taillight blade */}
+      <mesh position={[0, isSuv ? 0.96 : 0.78, rearZ - 0.005]}>
+        <boxGeometry args={[1.72, 0.11, 0.05]} />
+        <meshStandardMaterial color="#161414" roughness={0.32} metalness={0.55} />
+      </mesh>
+      <mesh position={[0, isSuv ? 0.96 : 0.78, rearZ - 0.032]} material={taillightMat}>
+        <boxGeometry args={[1.6, 0.055, 0.035]} />
       </mesh>
     </group>
   );
@@ -338,6 +500,7 @@ export function ArrivalScene() {
   const viewMode = useAppStore((s) => s.viewMode);
   const bookingOpen = useAppStore((s) => s.bookingOpen);
   const arrivalSpot = useAppStore((s) => s.arrivalSpot);
+  const arrivalIndicatorShown = useAppStore((s) => s.arrivalIndicatorShown);
   const hoveredArrivalSpot = useAppStore((s) => s.hoveredArrivalSpot);
   const setHoveredArrivalSpot = useAppStore((s) => s.setHoveredArrivalSpot);
   const setArrivalSpot = useAppStore((s) => s.setArrivalSpot);
@@ -364,6 +527,29 @@ export function ArrivalScene() {
       }),
     []
   );
+
+  const contactShadowTex = useMemo(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 128;
+    canvas.height = 256;
+    const ctx = canvas.getContext('2d')!;
+    const g = ctx.createRadialGradient(64, 128, 18, 64, 128, 118);
+    g.addColorStop(0, 'rgba(6, 8, 12, 0.82)');
+    g.addColorStop(0.55, 'rgba(8, 10, 14, 0.48)');
+    g.addColorStop(1, 'rgba(8, 10, 14, 0.0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 128, 256);
+    const t = new THREE.CanvasTexture(canvas);
+    return t;
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      headlightMat.dispose();
+      taillightMat.dispose();
+      contactShadowTex.dispose();
+    };
+  }, [headlightMat, taillightMat, contactShadowTex]);
 
   useFrame(() => {
     const tod = sampleTimeOfDay(useAppStore.getState().timeOfDay, todRef.current);
@@ -392,6 +578,7 @@ export function ArrivalScene() {
             isSuv
             headlightMat={headlightMat}
             taillightMat={taillightMat}
+            contactShadowTex={contactShadowTex}
           />
         }
       />
@@ -409,6 +596,7 @@ export function ArrivalScene() {
             bodyColor="#a88e68"
             headlightMat={headlightMat}
             taillightMat={taillightMat}
+            contactShadowTex={contactShadowTex}
           />
         }
       />
@@ -426,19 +614,20 @@ export function ArrivalScene() {
             bodyColor="#151c28"
             headlightMat={headlightMat}
             taillightMat={taillightMat}
+            contactShadowTex={contactShadowTex}
           />
         }
       />
 
-      {/* Exact Round 3 Arrival dots: 1 ENTRANCE, 2 FOUNTAIN COURT, 3 PORTE-COCHÈRE */}
+      {/* Subtle Arrival hotspots: invisible by default, smooth pinpoint + label on hover or selection/tap */}
       {viewMode === 'arrival' && !bookingOpen && (
         <>
           <Html position={[-0.6, 3.15, 11.1]} center style={{ pointerEvents: 'auto' }}>
             <HotspotPin
               variant="arrival"
-              number="1"
-              label="ENTRANCE"
-              isActive={arrivalSpot === 'entrance'}
+              number=""
+              label="Entrance"
+              isActive={arrivalIndicatorShown && arrivalSpot === 'entrance'}
               isHighlighted={hoveredArrivalSpot === 'entrance'}
               onHoverChange={(h) => setHoveredArrivalSpot(h ? 'entrance' : null)}
               onClick={() => setArrivalSpot('entrance')}
@@ -447,9 +636,9 @@ export function ArrivalScene() {
           <Html position={[-0.6, 3.25, 29.0]} center style={{ pointerEvents: 'auto' }}>
             <HotspotPin
               variant="arrival"
-              number="2"
-              label="FOUNTAIN COURT"
-              isActive={arrivalSpot === 'fountain'}
+              number=""
+              label="Fountain court"
+              isActive={arrivalIndicatorShown && arrivalSpot === 'fountain'}
               isHighlighted={hoveredArrivalSpot === 'fountain'}
               onHoverChange={(h) => setHoveredArrivalSpot(h ? 'fountain' : null)}
               onClick={() => setArrivalSpot('fountain')}
@@ -458,9 +647,9 @@ export function ArrivalScene() {
           <Html position={[-9.2, 5.45, 15.8]} center style={{ pointerEvents: 'auto' }}>
             <HotspotPin
               variant="arrival"
-              number="3"
-              label="PORTE-COCHÈRE"
-              isActive={arrivalSpot === 'porte-cochere'}
+              number=""
+              label="Porte-cochère"
+              isActive={arrivalIndicatorShown && arrivalSpot === 'porte-cochere'}
               isHighlighted={hoveredArrivalSpot === 'porte-cochere'}
               onHoverChange={(h) => setHoveredArrivalSpot(h ? 'porte-cochere' : null)}
               onClick={() => setArrivalSpot('porte-cochere')}

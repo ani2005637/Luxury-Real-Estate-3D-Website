@@ -25,7 +25,7 @@ export function ArrivalUI() {
             type="button"
             onClick={goHome}
             aria-label="Back to tower"
-            className="glass-panel flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#F2EDE3]/20 text-[#F2EDE3] transition-colors hover:border-[#F2EDE3]/50 hover:bg-[#17130F]"
+            className="glass-panel flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#F2EDE3]/20 text-[#F2EDE3] transition-colors hover:border-[#F2EDE3]/50 hover:bg-[#17130F]"
           >
             <ArrowLeft className="h-4 w-4" />
           </button>
@@ -40,12 +40,11 @@ export function ArrivalUI() {
           </div>
         </div>
 
-        {/* Sideways-scrolling compact dark cards on mobile, single row on desktop */}
+        {/* Unnumbered luxury bottom navigation cards (primary location navigation) */}
         <div className="no-scrollbar pointer-events-auto flex w-full max-w-full gap-2 overflow-x-auto pb-0.5 lg:overflow-visible">
-          {ARRIVAL_SPOTS.map((spot, idx) => {
+          {ARRIVAL_SPOTS.map((spot) => {
             const active = spot.id === activeSpot;
             const hovered = spot.id === hoveredSpot;
-            const num = String(idx + 1);
             const thumbUrl = ASSET_MANIFEST.arrivalThumbs[spot.id];
             return (
               <button
@@ -54,10 +53,11 @@ export function ArrivalUI() {
                 onMouseEnter={() => setHoveredArrivalSpot(spot.id)}
                 onMouseLeave={() => setHoveredArrivalSpot(null)}
                 onClick={() => setArrivalSpot(spot.id)}
-                className={`glass-panel group flex shrink-0 items-center gap-2.5 overflow-hidden rounded-xl p-1.5 pr-3 text-left transition-all ${
+                aria-pressed={active}
+                className={`glass-panel group flex shrink-0 items-center gap-2.5 overflow-hidden rounded-xl p-1.5 pr-3.5 text-left transition-all duration-300 ${
                   active || hovered
-                    ? 'border-[#F2EDE3]/75 bg-[#17130F]/95 ring-1 ring-[#F2EDE3]/35'
-                    : 'border-[#F2EDE3]/20 hover:border-[#F2EDE3]/45'
+                    ? 'border-[#F2EDE3]/70 bg-[#17130F]/95 ring-1 ring-[#F2EDE3]/30'
+                    : 'border-[#F2EDE3]/18 hover:border-[#F2EDE3]/45'
                 }`}
               >
                 <div className="relative h-10 w-14 shrink-0 overflow-hidden rounded-lg bg-[#241f1a] sm:h-11 sm:w-16">
@@ -68,16 +68,6 @@ export function ArrivalUI() {
                       className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                     />
                   )}
-                  {/* Number badge positioned strictly at TOP LEFT of thumbnail */}
-                  <span
-                    className={`absolute left-1 top-1 flex h-4 w-4 items-center justify-center rounded-full text-[9px] font-semibold leading-none tabular-nums shadow-sm ${
-                      active
-                        ? 'bg-[#F2EDE3] text-[#14213D]'
-                        : 'bg-[#17130F]/90 text-[#F2EDE3]'
-                    }`}
-                  >
-                    {num}
-                  </span>
                 </div>
                 <div className="min-w-0">
                   <p className="whitespace-nowrap text-[11px] font-medium leading-tight text-[#F2EDE3] sm:text-[12px]">

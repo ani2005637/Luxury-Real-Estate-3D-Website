@@ -134,12 +134,12 @@ export function BookingModal() {
       }}
     >
       <div className="relative grid h-[94dvh] w-full max-w-[820px] grid-cols-1 overflow-y-auto rounded-t-[28px] border border-[#F2EDE3]/15 bg-[#17130F] shadow-[0_32px_90px_rgba(0,0,0,0.65)] sm:h-auto sm:max-h-[92vh] sm:grid-cols-[0.95fr_1.05fr] sm:overflow-hidden sm:rounded-[28px]">
-        {/* Close button */}
+        {/* Close button (44px accessible touch target) */}
         <button
           type="button"
           onClick={closeBooking}
           aria-label="Close booking dialog"
-          className="absolute right-4 top-4 z-20 flex h-9 w-9 items-center justify-center rounded-full border border-[#F2EDE3]/20 bg-black/45 text-[#F2EDE3]/90 backdrop-blur-sm transition-colors hover:border-[#C19A45] hover:text-white"
+          className="absolute right-3.5 top-3.5 z-20 flex h-11 w-11 items-center justify-center rounded-full border border-[#F2EDE3]/20 bg-black/55 text-[#F2EDE3]/90 backdrop-blur-sm transition-colors hover:border-[#C19A45] hover:text-white"
         >
           <X className="h-4 w-4" />
         </button>

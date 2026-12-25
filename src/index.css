@@ -2,6 +2,14 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --color-ivory: #f2ede3;
+  --color-charcoal: #17130f;
+  --color-navy: #14213d;
+  --color-champagne: #c19a45;
+  --color-stone: #dfd6c5;
+}
+
 @layer base {
   html,
   body,
@@ -15,16 +23,32 @@
     padding: 0;
     overflow: hidden;
     overscroll-behavior: none;
-    background-color: #17130f;
+    background-color: var(--color-charcoal);
     font-family: 'Inter', system-ui, -apple-system, sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible {
+    outline: 2px solid var(--color-champagne);
+    outline-offset: 2px;
   }
 
   canvas {
     display: block;
     width: 100% !important;
     height: 100% !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
   }
 }
 

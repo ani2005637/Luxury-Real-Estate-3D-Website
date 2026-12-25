@@ -4,10 +4,11 @@ import { formatTimeLabel } from '../../utils/timeOfDay';
 
 export function TimeSlider() {
   const viewMode = useAppStore((s) => s.viewMode);
+  const webglUnavailable = useAppStore((s) => s.webglUnavailable);
   const timeOfDay = useAppStore((s) => s.timeOfDay);
   const setTimeOfDay = useAppStore((s) => s.setTimeOfDay);
 
-  if (viewMode !== 'exterior' && viewMode !== 'arrival') return null;
+  if (webglUnavailable || (viewMode !== 'exterior' && viewMode !== 'arrival')) return null;
 
   // Map 6:00 AM .. 24:00 (Midnight) to 0..100% slider range for intuitive day-to-night sweep
   const minHour = 6;
@@ -63,7 +64,7 @@ export function TimeSlider() {
               step={0.05}
               value={clamped}
               onChange={(e) => setTimeOfDay(parseFloat(e.target.value))}
-              className="absolute inset-0 h-8 w-full cursor-pointer touch-none opacity-0"
+              className="absolute inset-x-0 top-1/2 h-11 w-full -translate-y-1/2 cursor-pointer touch-none opacity-0"
             />
           </div>
 

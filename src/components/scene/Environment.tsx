@@ -2,8 +2,10 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import {
+  getAsphaltBumpTexture,
   getAsphaltTexture,
   getCityFacadeTextures,
+  getGrassBumpTexture,
   getGrassTexture,
   getLeafSprayTexture,
   getPoolTileTexture,
@@ -59,18 +61,18 @@ function InstancedTrees() {
   const broadleafData = useMemo(() => {
     const rand = makeSeededRandom(777);
     const items: Array<{ x: number; z: number; scale: number; tint: number; seed: number; lean: number }> = [];
-    for (let i = 0; i < 130; i++) {
+    for (let i = 0; i < 185; i++) {
       const angle = rand() * Math.PI * 2;
-      const dist = 30 + rand() * 104;
+      const dist = 32 + rand() * 116;
       const x = Math.cos(angle) * dist;
       const z = Math.sin(angle) * dist;
-      if (z > 8 && z < 72 && Math.abs(x) < 22) continue;
+      if (z > 8 && z < 76 && Math.abs(x) < 23) continue;
       if (Math.hypot(x + 48, z + 26) < 26) continue;
       if (Math.hypot(x - 52, z + 38) < 22) continue;
       items.push({
         x,
         z,
-        scale: 0.72 + rand() * 0.9,
+        scale: 0.72 + rand() * 1.15,
         tint: rand(),
         seed: rand() * 100,
         lean: (rand() - 0.5) * 0.14,
@@ -330,12 +332,12 @@ function DistantSkyline() {
       baseRef.current!.setMatrixAt(i, dummy.matrix);
       color.set(
         b.shade > 0.72
-          ? '#e2ebf4'
+          ? '#c2d1e0'
           : b.shade > 0.44
-            ? '#cbdbe9'
+            ? '#a9bfd4'
             : b.shade > 0.2
-              ? '#b9cce0'
-              : '#e0dad0'
+              ? '#8fa5bc'
+              : '#7c93aa'
       );
       baseRef.current!.setColorAt(i, color);
 
@@ -376,10 +378,10 @@ function DistantSkyline() {
     const tod = sampleTimeOfDay(useAppStore.getState().timeOfDay, todRef.current);
     const glow = THREE.MathUtils.smoothstep(tod.nightFactor, 0.15, 0.9);
     if (matRef.current) {
-      matRef.current.emissiveIntensity = THREE.MathUtils.lerp(0.03, 2.35, glow);
+      matRef.current.emissiveIntensity = THREE.MathUtils.lerp(0.03, 1.05, glow);
     }
     if (beaconMatRef.current) {
-      const blink = Math.sin(clock.getElapsedTime() * 2.2) > 0.25 ? 2.4 : 0.4;
+      const blink = Math.sin(clock.getElapsedTime() * 2.2) > 0.25 ? 2.0 : 0.35;
       beaconMatRef.current.emissiveIntensity = glow * blink;
     }
   });
@@ -392,11 +394,10 @@ function DistantSkyline() {
           ref={matRef}
           map={map}
           emissiveMap={emissiveMap}
-          emissive="#ffd08a"
+          emissive="#f2ca94"
           emissiveIntensity={0.04}
-          roughness={0.42}
-          metalness={0.48}
-          toneMapped={false}
+          roughness={0.48}
+          metalness={0.42}
         />
       </instancedMesh>
       <instancedMesh ref={crownRef} args={[undefined, undefined, towers.length]}>
@@ -576,83 +577,147 @@ function FlowerBeds() {
 
 export function Environment() {
   const grassTex = useMemo(() => getGrassTexture(), []);
+  const grassBump = useMemo(() => getGrassBumpTexture(), []);
   const asphaltTex = useMemo(() => getAsphaltTexture(), []);
+  const asphaltBump = useMemo(() => getAsphaltBumpTexture(), []);
   const poolTileTex = useMemo(() => getPoolTileTexture(), []);
 
   return (
     <group name="site-environment">
-      {/* Natural deep green parkland turf (no bright neon stripes) */}
+      {/* Natural deep green parkland turf with PBR surface bump grain (no bright neon stripes) */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]} receiveShadow>
         <circleGeometry args={[580, 72]} />
-        <meshStandardMaterial map={grassTex} color="#ffffff" roughness={0.96} />
+        <meshStandardMaterial
+          map={grassTex}
+          bumpMap={grassBump}
+          bumpScale={0.08}
+          color="#ffffff"
+          roughness={0.96}
+        />
       </mesh>
 
-      <mesh rotation={[-Math.PI / 2, 0, 0.45]} position={[-42, 0.03, 18]} receiveShadow>
-        <circleGeometry args={[40, 44]} />
-        <meshStandardMaterial color="#426b2c" roughness={0.94} />
-      </mesh>
-      <mesh rotation={[-Math.PI / 2, 0, -0.3]} position={[46, 0.03, 12]} receiveShadow>
-        <circleGeometry args={[34, 40]} />
-        <meshStandardMaterial color="#487331" roughness={0.94} />
-      </mesh>
-
+      {/* Subtle landscaped rolling terrain berms (neutral multiply color blends seamlessly into lawn!) */}
       {[
-        [-38, 22, 6.5, 4.2, 0.5],
-        [-52, 6, 5.2, 3.6, -0.4],
-        [44, 24, 6.0, 3.8, 0.3],
+        [-88, -32, 34, 3.2, 28, '#f0f5e8'],
+        [86, -24, 38, 3.4, 30, '#edf3e5'],
+        [-64, 52, 26, 2.0, 22, '#f5f8ef'],
+        [68, 46, 30, 2.2, 24, '#f2f6ea'],
+        [8, -76, 48, 3.0, 28, '#e8efe0'],
+      ].map(([x, z, rx, ry, rz, col], idx) => (
+        <mesh
+          key={`berm-${idx}`}
+          position={[x as number, -(ry as number) * 0.62, z as number]}
+          scale={[rx as number, ry as number, rz as number]}
+          receiveShadow
+        >
+          <sphereGeometry args={[1, 28, 16]} />
+          <meshStandardMaterial
+            map={grassTex}
+            bumpMap={grassBump}
+            bumpScale={0.06}
+            color={col as string}
+            roughness={0.96}
+          />
+        </mesh>
+      ))}
+
+      {/* Recessed golf bunkers with subtle grass lip rings (not stark floating sand ovals) */}
+      {[
+        [-38, 22, 6.2, 3.9, 0.5],
+        [-52, 6, 4.8, 3.2, -0.4],
+        [44, 24, 5.6, 3.5, 0.3],
       ].map(([x, z, rx, rz, rot], i) => (
-        <group key={i} position={[x, 0.045, z]} rotation={[0, rot, 0]}>
-          <mesh rotation={[-Math.PI / 2, 0, 0]} scale={[rx, rz, 1]} receiveShadow>
+        <group key={i} position={[x, 0.04, z]} rotation={[0, rot, 0]}>
+          <mesh rotation={[-Math.PI / 2, 0, 0]} scale={[rx + 0.55, rz + 0.55, 1]}>
+            <ringGeometry args={[0.84, 1.0, 28]} />
+            <meshStandardMaterial color="#345622" roughness={0.96} />
+          </mesh>
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.005, 0]} scale={[rx, rz, 1]} receiveShadow>
             <circleGeometry args={[1, 24]} />
-            <meshStandardMaterial color="#E6D6B0" roughness={0.96} />
+            <meshStandardMaterial color="#d2c3a1" roughness={0.98} />
           </mesh>
         </group>
       ))}
 
-      {/* Turquoise reflective lake #2FA7B8 */}
+      {/* Turquoise reflective lake #2FA7B8 with natural stone edge & shoreline boulders */}
       <group position={[-48, 0.06, -26]}>
         <mesh rotation={[-Math.PI / 2, 0, -0.25]} scale={[27, 17, 1]} receiveShadow>
           <circleGeometry args={[1, 48]} />
           <meshPhysicalMaterial
-            color="#2FA7B8"
-            roughness={0.07}
+            color="#248b9c"
+            roughness={0.06}
             metalness={0.28}
             reflectivity={0.96}
-            clearcoat={0.9}
+            clearcoat={0.92}
           />
         </mesh>
         <mesh rotation={[-Math.PI / 2, 0, -0.25]} position={[0, -0.02, 0]} scale={[28.4, 18.2, 1]}>
           <ringGeometry args={[0.93, 1.0, 48]} />
-          <meshStandardMaterial color="#D8C9A6" roughness={0.92} />
+          <meshStandardMaterial color="#b4aa90" roughness={0.94} />
         </mesh>
+        {[
+          [-22, 6, 1.2],
+          [-20, 8.2, 0.85],
+          [18, -11, 1.4],
+          [21, -9.2, 0.9],
+          [12, 14, 1.1],
+        ].map(([bx, bz, bs], idx) => (
+          <mesh key={idx} position={[bx, bs * 0.35, bz]} scale={[bs * 1.4, bs * 0.72, bs]} castShadow receiveShadow>
+            <dodecahedronGeometry args={[1, 1]} />
+            <meshStandardMaterial color="#7d786d" roughness={0.92} />
+          </mesh>
+        ))}
       </group>
 
       <mesh rotation={[-Math.PI / 2, 0, 0.2]} position={[52, 0.05, -38]} scale={[22, 13, 1]}>
         <circleGeometry args={[1, 36]} />
-        <meshPhysicalMaterial color="#2FA7B8" roughness={0.08} metalness={0.26} clearcoat={0.85} />
+        <meshPhysicalMaterial color="#248b9c" roughness={0.07} metalness={0.26} clearcoat={0.9} />
       </mesh>
 
       <group name="arrival-road">
-        {/* True medium slate asphalt #4A4D52 (neutral grain map + direct color) */}
+        {/* True medium slate asphalt #4A4D52 with PBR aggregate bump grain */}
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-0.6, 0.04, 29]} receiveShadow>
           <circleGeometry args={[17.8, 56]} />
-          <meshStandardMaterial map={asphaltTex} color="#5e6269" roughness={0.88} />
+          <meshStandardMaterial
+            map={asphaltTex}
+            bumpMap={asphaltBump}
+            bumpScale={0.04}
+            color="#585c63"
+            roughness={0.86}
+          />
         </mesh>
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-0.6, 0.052, 29]}>
           <ringGeometry args={[12.8, 13.0, 56]} />
-          <meshStandardMaterial color="#e8e2d5" roughness={0.86} transparent opacity={0.7} />
+          <meshStandardMaterial color="#e8e2d5" roughness={0.86} transparent opacity={0.62} />
+        </mesh>
+        {/* Raised stone kerb around the roundabout */}
+        <mesh position={[-0.6, 0.09, 29]} rotation={[Math.PI / 2, 0, 0]} receiveShadow>
+          <torusGeometry args={[18.1, 0.22, 6, 64]} />
+          <meshStandardMaterial color="#dfd6c5" roughness={0.78} />
         </mesh>
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-0.6, 0.06, 29]}>
           <ringGeometry args={[17.6, 18.7, 56]} />
-          <meshStandardMaterial color="#EBE3D2" roughness={0.74} />
+          <meshStandardMaterial color="#E5DCCB" roughness={0.76} />
         </mesh>
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-0.6, 0.038, 86]} receiveShadow>
           <planeGeometry args={[14, 80]} />
-          <meshStandardMaterial map={asphaltTex} color="#5e6269" roughness={0.88} />
+          <meshStandardMaterial
+            map={asphaltTex}
+            bumpMap={asphaltBump}
+            bumpScale={0.04}
+            color="#585c63"
+            roughness={0.86}
+          />
         </mesh>
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.032, 62]} receiveShadow>
           <planeGeometry args={[320, 10]} />
-          <meshStandardMaterial map={asphaltTex} color="#5e6269" roughness={0.88} />
+          <meshStandardMaterial
+            map={asphaltTex}
+            bumpMap={asphaltBump}
+            bumpScale={0.04}
+            color="#585c63"
+            roughness={0.86}
+          />
         </mesh>
         {[-7.9, 6.7].map((cx) => (
           <mesh key={cx} rotation={[-Math.PI / 2, 0, 0]} position={[cx, 0.055, 87]}>
@@ -671,13 +736,27 @@ export function Environment() {
             <torusGeometry args={[7.85, 0.42, 12, 56]} />
             <meshStandardMaterial color="#EAE1D1" roughness={0.44} />
           </mesh>
-          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.505, 0]}>
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.502, 0]}>
             <circleGeometry args={[7.5, 48]} />
             <meshStandardMaterial
               map={poolTileTex}
-              color="#2FA7B8"
-              roughness={0.18}
-              metalness={0.18}
+              color="#237e91"
+              roughness={0.3}
+              metalness={0.12}
+            />
+          </mesh>
+          {/* Glossy translucent reflective water surface above the mosaic basin */}
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.516, 0]}>
+            <circleGeometry args={[7.5, 48]} />
+            <meshPhysicalMaterial
+              color="#1b5e72"
+              transparent
+              opacity={0.46}
+              roughness={0.05}
+              metalness={0.22}
+              reflectivity={0.95}
+              clearcoat={1.0}
+              clearcoatRoughness={0.04}
             />
           </mesh>
           <mesh position={[0, 0.9, 0]} castShadow>
@@ -690,6 +769,13 @@ export function Environment() {
           <planeGeometry args={[35, 14]} />
           <meshStandardMaterial color="#E6DEC9" roughness={0.72} />
         </mesh>
+        {/* Subtle brushed-bronze arrival axis strips guiding the eye directly to the revolving lobby door */}
+        {[-3.4, 2.2].map((ax) => (
+          <mesh key={ax} rotation={[-Math.PI / 2, 0, 0]} position={[ax, 0.056, 14.5]}>
+            <planeGeometry args={[0.16, 8.2]} />
+            <meshStandardMaterial color="#8c6945" roughness={0.46} metalness={0.62} />
+          </mesh>
+        ))}
 
         {/* White, coral & purple flower beds blooming around the arrival drive */}
         <FlowerBeds />

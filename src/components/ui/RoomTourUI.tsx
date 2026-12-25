@@ -22,6 +22,18 @@ export function RoomTourUI() {
     return () => window.clearTimeout(t);
   }, [viewMode, activeRoomId]);
 
+  // Keyboard support: ArrowLeft / ArrowRight switch rooms, Escape returns to floor cutaway
+  useEffect(() => {
+    if (viewMode !== 'room') return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowLeft') stepRoom(-1);
+      else if (e.key === 'ArrowRight') stepRoom(1);
+      else if (e.key === 'Escape') exitRoom();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [viewMode, stepRoom, exitRoom]);
+
   if (viewMode !== 'room') return null;
 
   const unit = getUnitById(selectedFloorId);
@@ -62,19 +74,19 @@ export function RoomTourUI() {
         type="button"
         onClick={exitRoom}
         aria-label="Exit room tour"
-        className="glass-panel pointer-events-auto fixed right-4 top-[72px] flex h-10 w-10 items-center justify-center rounded-full text-[#F2EDE3] transition-colors hover:border-[#C19A45]/60 hover:bg-[#17130F] sm:right-6 sm:top-5 sm:h-11 sm:w-11"
+        className="glass-panel pointer-events-auto fixed right-4 top-[72px] flex h-11 w-11 items-center justify-center rounded-full text-[#F2EDE3] transition-colors hover:border-[#C19A45]/60 hover:bg-[#17130F] sm:right-6 sm:top-5"
       >
         <X className="h-4 w-4 sm:h-5 sm:w-5" />
       </button>
 
-      {/* Left & right room stepper arrows */}
+      {/* Left & right room stepper arrows (44px accessible touch targets) */}
       {unit.rooms.length > 1 && (
         <>
           <button
             type="button"
             onClick={() => stepRoom(-1)}
             aria-label="Previous room"
-            className="glass-panel pointer-events-auto fixed left-3 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full text-[#F2EDE3]/90 transition-all hover:scale-105 hover:border-[#C19A45]/60 sm:left-6 sm:h-11 sm:w-11"
+            className="glass-panel pointer-events-auto fixed left-3 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-[#F2EDE3]/90 transition-all hover:scale-105 hover:border-[#C19A45]/60 sm:left-6"
           >
             <ChevronLeft className="h-5 w-5" />
           </button>
@@ -82,15 +94,24 @@ export function RoomTourUI() {
             type="button"
             onClick={() => stepRoom(1)}
             aria-label="Next room"
-            className="glass-panel pointer-events-auto fixed right-3 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full text-[#F2EDE3]/90 transition-all hover:scale-105 hover:border-[#C19A45]/60 sm:right-6 sm:h-11 sm:w-11"
+            className="glass-panel pointer-events-auto fixed right-3 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-[#F2EDE3]/90 transition-all hover:scale-105 hover:border-[#C19A45]/60 sm:right-6"
           >
             <ChevronRight className="h-5 w-5" />
           </button>
         </>
       )}
 
-      {/* Lighter bottom gradient scrim matching Round 2 brightness */}
-      <div className="pointer-events-none fixed inset-x-0 bottom-0 h-48 bg-gradient-to-t from-black/55 via-black/25 to-transparent" />
+      {/* Subtle architectural edge vignette framing the interior room without darkening the center */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0"
+        style={{
+          background:
+            'radial-gradient(ellipse at center, rgba(16,13,10,0) 56%, rgba(16,13,10,0.34) 100%)',
+        }}
+      />
+      {/* Subtle bottom gradient scrim keeping room title and pills crisp */}
+      <div className="pointer-events-none fixed inset-x-0 bottom-0 h-52 bg-gradient-to-t from-black/62 via-black/26 to-transparent" />
 
       {/* Bottom: numbered room pills + large serif title + subtitle + CTA */}
       <div className="pointer-events-none fixed inset-x-0 bottom-0 flex flex-col gap-3 px-4 pb-5 sm:px-8 sm:pb-7">

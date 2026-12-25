@@ -39,6 +39,7 @@ Generated specifically for this project (unbranded; no text, logos, watermarks, 
 - Alpha-cutout olive foliage spray cards (`getLeafSprayTexture`)
 - Abstract emerald/gold & terracotta artwork (`getAbstractArtTexture`)
 - High-resolution 512×1024 curtain-wall skyline facade & emissive window grids (`getCityFacadeTextures`)
+- Procedural PBR bump maps: turf grain (`getGrassBumpTexture`), travertine stone (`getTravertineBumpTexture`), wood planks (`getWoodBumpTexture`), and asphalt aggregate (`getAsphaltBumpTexture`)
 
 ## Swapping in True 2:1 Equirectangular 360° Renders or CC0 `.glb` Models
 Because external downloads are blocked inside this build environment, procedural geometry is used for cars and trees. Populate any entry in `ASSET_MANIFEST` ([`src/config/assets.ts`](src/config/assets.ts)) when adding local files:

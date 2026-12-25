@@ -5,6 +5,7 @@ import gsap from 'gsap';
 import * as THREE from 'three';
 import { ASSET_MANIFEST, type PanoramaEntry } from '../../config/assets';
 import { getUnitById, type RoomData } from '../../config/site';
+import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useAppStore } from '../../store/useAppStore';
 import { HotspotPin } from '../ui/HotspotPin';
 
@@ -19,6 +20,7 @@ interface LookControlsProps {
  */
 function PanoramaLookControls({ room, mode }: LookControlsProps) {
   const { camera, gl, size } = useThree();
+  const reducedMotion = useReducedMotion();
   const setRoomHeadingDeg = useAppStore((s) => s.setRoomHeadingDeg);
 
   const isPortrait = size.height > size.width;
@@ -33,6 +35,7 @@ function PanoramaLookControls({ room, mode }: LookControlsProps) {
   const draggingRef = useRef(false);
   const lastPtrRef = useRef({ x: 0, y: 0 });
   const lastDegRef = useRef(-1);
+  const eulerRef = useRef(new THREE.Euler(0, 0, 0, 'YXZ'));
 
   useEffect(() => {
     gl.setRenderTarget(null);
@@ -43,22 +46,27 @@ function PanoramaLookControls({ room, mode }: LookControlsProps) {
     camera.position.set(0, 0, 0);
     camera.rotation.set(0, 0, 0);
 
-    // Subtle cinematic zoom-in arrival when switching rooms
     const pCam = camera as THREE.PerspectiveCamera;
-    pCam.fov = Math.min(72, defaultFov + 7);
-    pCam.updateProjectionMatrix();
-    gsap.to(pCam, {
-      fov: defaultFov,
-      duration: 0.55,
-      ease: 'power2.out',
-      onUpdate: () => pCam.updateProjectionMatrix(),
-    });
+    if (reducedMotion) {
+      pCam.fov = defaultFov;
+      pCam.updateProjectionMatrix();
+    } else {
+      // Subtle cinematic zoom-in arrival when switching rooms
+      pCam.fov = Math.min(72, defaultFov + 7);
+      pCam.updateProjectionMatrix();
+      gsap.to(pCam, {
+        fov: defaultFov,
+        duration: 0.55,
+        ease: 'power2.out',
+        onUpdate: () => pCam.updateProjectionMatrix(),
+      });
+    }
 
     yawRef.current = 0;
     pitchRef.current = 0;
     targetYawRef.current = 0;
     targetPitchRef.current = 0;
-  }, [room.id, camera, gl, defaultFov]);
+  }, [room.id, camera, gl, defaultFov, reducedMotion]);
 
   useEffect(() => {
     const dom = gl.domElement;
@@ -118,8 +126,8 @@ function PanoramaLookControls({ room, mode }: LookControlsProps) {
     yawRef.current = THREE.MathUtils.lerp(yawRef.current, targetYawRef.current, k);
     pitchRef.current = THREE.MathUtils.lerp(pitchRef.current, targetPitchRef.current, k);
 
-    const euler = new THREE.Euler(pitchRef.current, yawRef.current, 0, 'YXZ');
-    camera.quaternion.setFromEuler(euler);
+    eulerRef.current.set(pitchRef.current, yawRef.current, 0, 'YXZ');
+    camera.quaternion.setFromEuler(eulerRef.current);
 
     const deg = (((-yawRef.current * 180) / Math.PI) % 360 + 360) % 360;
     const rounded = Math.round(deg) % 360;

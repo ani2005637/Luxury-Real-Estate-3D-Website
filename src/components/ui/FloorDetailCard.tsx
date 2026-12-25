@@ -1,6 +1,12 @@
 import { ArrowLeft, ArrowRight } from 'lucide-react';
-import { getUnitById } from '../../config/site';
+import { getUnitById, type AvailabilityStatus } from '../../config/site';
 import { useAppStore } from '../../store/useAppStore';
+
+const STATUS_BADGE: Record<AvailabilityStatus, { label: string; dot: string }> = {
+  available: { label: 'Available', dot: 'bg-emerald-400' },
+  reserved: { label: 'Reserved', dot: 'bg-[#C19A45]' },
+  sold: { label: 'Sold', dot: 'bg-[#8c857d]' },
+};
 
 export function FloorDetailCard() {
   const viewMode = useAppStore((s) => s.viewMode);
@@ -18,29 +24,35 @@ export function FloorDetailCard() {
   return (
     <aside className="pointer-events-none fixed inset-x-3 bottom-3 z-20 flex select-none justify-center sm:inset-x-auto sm:bottom-auto sm:left-5 sm:top-[76px] sm:block sm:w-[320px]">
       <div className="glass-panel no-scrollbar pointer-events-auto max-h-[46dvh] w-full max-w-[420px] overflow-y-auto rounded-3xl p-4 sm:max-h-[calc(100dvh-110px)] sm:p-5">
-        {/* Top row: eyebrow + back arrow */}
+        {/* Top row: eyebrow + back arrow (no truncation on 390px mobile) */}
         <div className="flex items-center justify-between gap-2">
-          <p className="label-micro text-[#C19A45]">
+          <p className="label-micro whitespace-nowrap text-[#C19A45]">
             {unit.category === 'penthouse' ? 'Crown Penthouse' : `Residence · Tower ${unit.tower === 'south' ? 'S' : 'N'}`}
           </p>
           <button
             type="button"
             onClick={goHome}
             aria-label="Back to tower view"
-            className="flex items-center gap-1 rounded-full border border-[#F2EDE3]/18 bg-[#F2EDE3]/5 px-2.5 py-1 text-[10px] font-medium uppercase tracking-[0.14em] text-[#F2EDE3]/80 transition-colors hover:bg-[#F2EDE3]/15 hover:text-[#F2EDE3]"
+            className="flex min-h-[36px] shrink-0 items-center gap-1 rounded-full border border-[#F2EDE3]/18 bg-[#F2EDE3]/5 px-3 py-1.5 text-[10px] font-medium uppercase tracking-[0.14em] text-[#F2EDE3]/85 transition-colors hover:bg-[#F2EDE3]/15 hover:text-[#F2EDE3]"
           >
             <ArrowLeft className="h-3 w-3" />
             Tower
           </button>
         </div>
 
-        {/* Unit number & serif title */}
-        <div className="mt-2 flex items-baseline gap-2.5">
-          <h2 className="font-serif text-[32px] font-normal leading-none text-[#F2EDE3] sm:text-[36px]">
-            {unit.unit}
-          </h2>
-          <span className="font-serif text-[20px] italic leading-none text-[#F2EDE3]/80 sm:text-[22px]">
-            {unit.name}
+        {/* Unit number, serif title & real availability status badge */}
+        <div className="mt-2 flex flex-wrap items-baseline justify-between gap-2">
+          <div className="flex items-baseline gap-2.5">
+            <h2 className="font-serif text-[32px] font-normal leading-none text-[#F2EDE3] sm:text-[36px]">
+              {unit.unit}
+            </h2>
+            <span className="font-serif text-[20px] italic leading-none text-[#F2EDE3]/80 sm:text-[22px]">
+              {unit.name}
+            </span>
+          </div>
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#F2EDE3]/15 bg-black/25 px-2.5 py-0.5 text-[9px] font-medium uppercase tracking-[0.12em] text-[#F2EDE3]/85">
+            <span className={`h-1.5 w-1.5 rounded-full ${STATUS_BADGE[unit.status].dot}`} />
+            {STATUS_BADGE[unit.status].label}
           </span>
         </div>
 

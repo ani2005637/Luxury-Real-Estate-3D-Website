@@ -11,6 +11,7 @@ interface AppState {
   hoveredFloorId: string | null;
   hoveredRoomId: string | null;
   hoveredArrivalSpot: ArrivalSpotId | null;
+  arrivalIndicatorShown: boolean;
   floorPickerOpen: boolean;
   activeRoomId: string | null;
   timeOfDay: number; // 0..24
@@ -19,6 +20,7 @@ interface AppState {
   bookingUnitId: string;
   roomHeadingDeg: number;
   resetSignal: number;
+  webglUnavailable: boolean;
 
   setLoading: (loading: boolean) => void;
   setViewMode: (mode: ViewMode) => void;
@@ -36,6 +38,7 @@ interface AppState {
   openBooking: (unitId?: string) => void;
   closeBooking: () => void;
   setRoomHeadingDeg: (deg: number) => void;
+  setWebglUnavailable: (unavailable: boolean) => void;
   goHome: () => void;
 }
 
@@ -46,6 +49,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   hoveredFloorId: null,
   hoveredRoomId: null,
   hoveredArrivalSpot: null,
+  arrivalIndicatorShown: false,
   floorPickerOpen: false,
   activeRoomId: null,
   timeOfDay: SITE_CONFIG.defaultTimeOfDay,
@@ -54,6 +58,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   bookingUnitId: SITE_CONFIG.defaultFloorId,
   roomHeadingDeg: 0,
   resetSignal: 0,
+  webglUnavailable: false,
 
   setLoading: (isLoading) => set({ isLoading }),
 
@@ -108,12 +113,15 @@ export const useAppStore = create<AppState>((set, get) => ({
     set((state) => ({
       viewMode: 'arrival',
       arrivalSpot: spot ?? state.arrivalSpot,
+      arrivalIndicatorShown: false,
       floorPickerOpen: false,
       hoveredFloorId: null,
+      hoveredArrivalSpot: null,
       activeRoomId: null,
     })),
 
-  setArrivalSpot: (arrivalSpot) => set({ arrivalSpot }),
+  setArrivalSpot: (arrivalSpot) =>
+    set({ arrivalSpot, arrivalIndicatorShown: true }),
 
   openBooking: (unitId) =>
     set((state) => ({
@@ -125,6 +133,8 @@ export const useAppStore = create<AppState>((set, get) => ({
   closeBooking: () => set({ bookingOpen: false }),
 
   setRoomHeadingDeg: (roomHeadingDeg) => set({ roomHeadingDeg }),
+
+  setWebglUnavailable: (webglUnavailable) => set({ webglUnavailable }),
 
   goHome: () =>
     set((state) => ({

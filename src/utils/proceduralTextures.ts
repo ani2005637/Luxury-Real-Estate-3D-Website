@@ -22,6 +22,95 @@ let cachedWarmArtTexture: THREE.CanvasTexture | null = null;
 let cachedLeafSprayTexture: THREE.CanvasTexture | null = null;
 let cachedCityFacadeTexture: THREE.CanvasTexture | null = null;
 let cachedCityEmissiveTexture: THREE.CanvasTexture | null = null;
+let cachedGrassBumpTexture: THREE.CanvasTexture | null = null;
+let cachedTravertineBumpTexture: THREE.CanvasTexture | null = null;
+let cachedWoodBumpTexture: THREE.CanvasTexture | null = null;
+let cachedAsphaltBumpTexture: THREE.CanvasTexture | null = null;
+
+function makeNoiseBump(
+  size: number,
+  seed: number,
+  repeat: number,
+  draw: (ctx: CanvasRenderingContext2D, rand: () => number, size: number) => void
+): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+  const rand = makeSeededRandom(seed);
+  draw(ctx, rand, size);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(repeat, repeat);
+  tex.anisotropy = 4;
+  return tex;
+}
+
+export function getGrassBumpTexture(): THREE.CanvasTexture {
+  if (cachedGrassBumpTexture) return cachedGrassBumpTexture;
+  cachedGrassBumpTexture = makeNoiseBump(256, 3101, 20, (ctx, rand, s) => {
+    ctx.fillStyle = '#808080';
+    ctx.fillRect(0, 0, s, s);
+    for (let i = 0; i < 16000; i++) {
+      const v = Math.floor(85 + rand() * 88);
+      ctx.fillStyle = `rgb(${v},${v},${v})`;
+      ctx.fillRect(rand() * s, rand() * s, 1 + rand() * 2, 1 + rand() * 2.5);
+    }
+  });
+  return cachedGrassBumpTexture;
+}
+
+export function getTravertineBumpTexture(): THREE.CanvasTexture {
+  if (cachedTravertineBumpTexture) return cachedTravertineBumpTexture;
+  cachedTravertineBumpTexture = makeNoiseBump(256, 3102, 2, (ctx, rand, s) => {
+    ctx.fillStyle = '#8a8a8a';
+    ctx.fillRect(0, 0, s, s);
+    for (let i = 0; i < 420; i++) {
+      const y = rand() * s;
+      const v = Math.floor(105 + rand() * 55);
+      ctx.fillStyle = `rgba(${v},${v},${v},0.45)`;
+      ctx.fillRect(rand() * s, y, 8 + rand() * 44, 1 + rand() * 2.2);
+    }
+    ctx.strokeStyle = 'rgba(70,70,70,0.45)';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(0, 0, s / 2, s / 2);
+    ctx.strokeRect(s / 2, s / 2, s / 2, s / 2);
+  });
+  return cachedTravertineBumpTexture;
+}
+
+export function getWoodBumpTexture(): THREE.CanvasTexture {
+  if (cachedWoodBumpTexture) return cachedWoodBumpTexture;
+  cachedWoodBumpTexture = makeNoiseBump(256, 3103, 2, (ctx, rand, s) => {
+    ctx.fillStyle = '#808080';
+    ctx.fillRect(0, 0, s, s);
+    for (let y = 0; y < s; y += 2) {
+      const v = Math.floor(100 + Math.sin(y * 0.22) * 20 + rand() * 32);
+      ctx.fillStyle = `rgb(${v},${v},${v})`;
+      ctx.fillRect(0, y, s, 2);
+    }
+    ctx.fillStyle = 'rgba(40,40,40,0.6)';
+    for (let p = 0; p < 8; p++) {
+      ctx.fillRect(0, p * (s / 8), s, 1.5);
+    }
+  });
+  return cachedWoodBumpTexture;
+}
+
+export function getAsphaltBumpTexture(): THREE.CanvasTexture {
+  if (cachedAsphaltBumpTexture) return cachedAsphaltBumpTexture;
+  cachedAsphaltBumpTexture = makeNoiseBump(256, 3104, 14, (ctx, rand, s) => {
+    ctx.fillStyle = '#7c7c7c';
+    ctx.fillRect(0, 0, s, s);
+    for (let i = 0; i < 20000; i++) {
+      const v = Math.floor(65 + rand() * 125);
+      ctx.fillStyle = `rgb(${v},${v},${v})`;
+      ctx.fillRect(rand() * s, rand() * s, 1.2 + rand() * 1.6, 1.2 + rand() * 1.6);
+    }
+  });
+  return cachedAsphaltBumpTexture;
+}
 
 export function getGrassTexture(): THREE.CanvasTexture {
   if (cachedGrassTexture) return cachedGrassTexture;
@@ -508,13 +597,16 @@ export function getCityFacadeTextures(): {
     ctxM.fillRect(0, r * rh, w, 4);
   }
 
-  // Sharp glass window panes with architectural mullions & varied sky tint
+  // Sharp glass window panes with architectural mullions, mechanical dark bands & varied blue-hour occupancy
   for (let r = 1; r < rows - 1; r++) {
-    const floorLitProb = rand() > 0.18 ? 0.68 : 0.36;
+    const isMechanical = r % 11 === 0 || r === rows - 2;
+    const floorLitProb = isMechanical ? 0.02 : rand() > 0.3 ? 0.2 + rand() * 0.28 : 0.06;
+    const isOfficeStrip = rand() > 0.78;
     for (let c = 0; c < cols; c++) {
       const shade = rand();
-      ctxM.fillStyle =
-        shade > 0.72
+      ctxM.fillStyle = isMechanical
+        ? '#394858'
+        : shade > 0.72
           ? '#a9c3da'
           : shade > 0.38
             ? '#6c88a2'
@@ -522,14 +614,20 @@ export function getCityFacadeTextures(): {
       ctxM.fillRect(c * cw + 3, r * rh + 4, cw - 6, rh - 6);
 
       // Subtle specular glint highlight on glass corners
-      if (shade > 0.8) {
-        ctxM.fillStyle = 'rgba(235, 246, 255, 0.24)';
+      if (!isMechanical && shade > 0.8) {
+        ctxM.fillStyle = 'rgba(235, 246, 255, 0.2)';
         ctxM.fillRect(c * cw + 4, r * rh + 5, (cw - 8) * 0.45, rh - 8);
       }
 
       if (rand() < floorLitProb) {
-        const warm = rand() > 0.28;
-        ctxE.fillStyle = warm ? '#ffd48f' : '#d6e9ff';
+        const bright = rand();
+        ctxE.fillStyle = isOfficeStrip
+          ? '#b8cce2'
+          : bright > 0.65
+            ? '#f0cfa0'
+            : bright > 0.28
+              ? '#c99c68'
+              : '#7d6952';
         ctxE.fillRect(c * cw + 4, r * rh + 5, cw - 8, rh - 8);
       }
     }

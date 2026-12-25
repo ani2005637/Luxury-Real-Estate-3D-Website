@@ -5,7 +5,9 @@ import * as THREE from 'three';
 import {
   getFlutedWalnutTexture,
   getLeafSprayTexture,
+  getTravertineBumpTexture,
   getTravertineTexture,
+  getWoodBumpTexture,
   getWoodTexture,
 } from '../../utils/proceduralTextures';
 import { getUnitById, type ResidenceUnit } from '../../config/site';
@@ -119,12 +121,12 @@ function buildVolumeGeometries(halfStraight: number, radius: number): VolumeGeom
     })
   );
 
-  // Crisp warm glowing linear LED edge ring tucked just beneath each balcony slab (matching Image 1!)
+  // Slim integrated architectural LED lip tucked subtly along the balcony slab edge
   const ledRim = rotateX(
-    new THREE.ExtrudeGeometry(createStadiumRingShape(halfStraight, radius, 1.12, 1.28), {
-      depth: 0.075,
+    new THREE.ExtrudeGeometry(createStadiumRingShape(halfStraight, radius, 1.32, 1.405), {
+      depth: 0.068,
       bevelEnabled: false,
-      curveSegments: 28,
+      curveSegments: 32,
     })
   );
 
@@ -272,8 +274,8 @@ function TowerVolume({
     const maxGlowFloor = cutawayActive ? Math.max(1, cutLevel - 1) : spec.floors;
     for (let f = 1; f <= maxGlowFloor; f++) {
       const y = PODIUM_HEIGHT + (f - 1) * FLOOR_HEIGHT + FLOOR_HEIGHT * 0.48;
-      // Rich warm interior glow across EVERY floor at night (natural tonal variation)
-      const floorWarmth = 0.86 + rand() * 0.14;
+      // Architectural blue-hour occupancy (~46–74% softly lit with rich dark glass breaks!)
+      const floorWarmth = f >= spec.floors - 2 ? 0.66 + rand() * 0.18 : 0.42 + rand() * 0.34;
       geo.glowOffsets.forEach((g) => {
         if (rand() < floorWarmth) {
           list.push({
@@ -281,7 +283,7 @@ function TowerVolume({
             y,
             z: g.z,
             angle: g.angle,
-            width: g.width * (0.72 + rand() * 0.28),
+            width: g.width * (0.64 + rand() * 0.32),
             tint: rand(),
           });
         }
@@ -301,8 +303,16 @@ function TowerVolume({
       dummy.scale.set(g.width, FLOOR_HEIGHT - 0.68, 0.08);
       dummy.updateMatrix();
       glowRef.current!.setMatrixAt(i, dummy.matrix);
-      // Warm honey-amber gradient matching luxury residential dusk interiors
-      color.set(g.tint > 0.72 ? '#ffe5b8' : g.tint > 0.3 ? '#d8a45c' : '#8d663c');
+      // Warm layered luxury residential interior tones (cozy amber, champagne, dim dusk curtains)
+      color.set(
+        g.tint > 0.78
+          ? '#f2cf9a'
+          : g.tint > 0.42
+            ? '#be874b'
+            : g.tint > 0.14
+              ? '#6b4c2d'
+              : '#3c495e'
+      );
       glowRef.current!.setColorAt(i, color);
     });
     glowRef.current.instanceMatrix.needsUpdate = true;
@@ -328,7 +338,7 @@ function TowerVolume({
         <mesh geometry={geo.slab} material={materials.slab} position={[0, 0.34, 0]} castShadow receiveShadow />
         <mesh geometry={geo.soffit} material={materials.soffit} position={[0, 0.02, 0]} />
         {/* Warm linear LED balcony rim strip glowing at dusk/night */}
-        <mesh geometry={geo.ledRim} material={materials.balconyLed} position={[0, 0.03, 0]} />
+        <mesh geometry={geo.ledRim} material={materials.balconyLed} position={[0, 0.11, 0]} />
 
         {!isExposedCutawayTop && (
           <>
@@ -661,69 +671,81 @@ function PorteCochereEntrance({
 export function Tower() {
   const materials = useMemo(() => {
     const woodTex = getWoodTexture();
+    const woodBump = getWoodBumpTexture();
     const flutedTex = getFlutedWalnutTexture();
     const travTex = getTravertineTexture();
+    const travBump = getTravertineBumpTexture();
     const leafSpray = getLeafSprayTexture();
 
     return {
       leafSpray,
       slab: new THREE.MeshStandardMaterial({
         map: travTex,
-        color: '#F1E9DA',
-        roughness: 0.42,
+        bumpMap: travBump,
+        bumpScale: 0.04,
+        color: '#F2EBE0',
+        roughness: 0.48,
         metalness: 0.04,
       }),
       soffit: new THREE.MeshStandardMaterial({
         map: woodTex,
-        color: '#8A5434',
-        roughness: 0.58,
+        bumpMap: woodBump,
+        bumpScale: 0.03,
+        color: '#7A4A2E',
+        roughness: 0.62,
       }),
       flutedWood: new THREE.MeshStandardMaterial({
         map: flutedTex,
-        color: '#9c6239',
-        roughness: 0.5,
-        metalness: 0.18,
+        bumpMap: woodBump,
+        bumpScale: 0.06,
+        color: '#8e5732',
+        roughness: 0.56,
+        metalness: 0.14,
       }),
       copperBronze: new THREE.MeshStandardMaterial({
-        color: '#B97A45',
-        roughness: 0.32,
-        metalness: 0.62,
+        color: '#B57A4A',
+        roughness: 0.34,
+        metalness: 0.66,
       }),
+      // Controlled reflective architectural low-iron glazing (not flat opaque blue)
       glass: new THREE.MeshPhysicalMaterial({
-        color: '#4e83b0',
-        roughness: 0.1,
-        metalness: 0.48,
-        reflectivity: 0.96,
-        envMapIntensity: 1.55,
-        clearcoat: 0.85,
-        clearcoatRoughness: 0.08,
+        color: '#2c4c63',
+        roughness: 0.08,
+        metalness: 0.38,
+        reflectivity: 0.9,
+        envMapIntensity: 1.35,
+        clearcoat: 0.9,
+        clearcoatRoughness: 0.06,
       }),
       glassLight: new THREE.MeshPhysicalMaterial({
         color: '#cbe3f5',
         transparent: true,
-        opacity: 0.3,
+        opacity: 0.28,
         roughness: 0.08,
         metalness: 0.15,
       }),
       railing: new THREE.MeshPhysicalMaterial({
-        color: '#a3c9df',
+        color: '#8ab4ca',
         transparent: true,
-        opacity: 0.38,
-        roughness: 0.1,
+        opacity: 0.34,
+        roughness: 0.09,
+        reflectivity: 0.85,
       }),
       bronze: new THREE.MeshStandardMaterial({
-        color: '#6e4c30',
-        roughness: 0.42,
+        color: '#5a3e28',
+        roughness: 0.44,
         metalness: 0.72,
       }),
       darkCore: new THREE.MeshStandardMaterial({
-        color: '#3f3830',
-        roughness: 0.72,
+        color: '#322b25',
+        roughness: 0.76,
       }),
       podiumStone: new THREE.MeshStandardMaterial({
         map: travTex,
-        color: '#F1E9DA',
-        roughness: 0.56,
+        bumpMap: travBump,
+        bumpScale: 0.05,
+        color: '#EDE5D7',
+        roughness: 0.58,
       }),
       lobbyGlow: new THREE.MeshStandardMaterial({
         color: '#ffe3b3',
@@ -733,21 +755,21 @@ export function Tower() {
         toneMapped: false,
       }),
       windowGlow: new THREE.MeshStandardMaterial({
-        color: '#ffdfaa',
-        emissive: '#f0b25d',
+        color: '#f5d7a8',
+        emissive: '#e5a95e',
         emissiveIntensity: 0,
         transparent: true,
         opacity: 0,
-        roughness: 0.25,
-        toneMapped: false,
+        roughness: 0.28,
+        toneMapped: true,
       }),
       balconyLed: new THREE.MeshStandardMaterial({
-        color: '#ffe7bd',
-        emissive: '#ffcf86',
+        color: '#f0d29c',
+        emissive: '#e8bc76',
         emissiveIntensity: 0,
         transparent: true,
         opacity: 0,
-        toneMapped: false,
+        toneMapped: true,
       }),
       canopyLight: new THREE.MeshStandardMaterial({
         color: '#fff4de',
@@ -779,17 +801,17 @@ export function Tower() {
   useFrame(() => {
     const tod = sampleTimeOfDay(useAppStore.getState().timeOfDay, todRef.current);
     const glowFactor = THREE.MathUtils.smoothstep(tod.nightFactor, 0.12, 0.88);
-    materials.windowGlow.emissiveIntensity = glowFactor * 1.75;
-    materials.windowGlow.opacity = glowFactor * 0.9;
+    materials.windowGlow.emissiveIntensity = glowFactor * 1.18;
+    materials.windowGlow.opacity = glowFactor * 0.86;
     materials.windowGlow.visible = glowFactor > 0.01;
 
-    // Warm crisp balcony edge rim LEDs glowing softly across both towers at dusk/night!
-    materials.balconyLed.emissiveIntensity = glowFactor * 1.95;
-    materials.balconyLed.opacity = glowFactor * 0.95;
+    // Restrained warm architectural edge graze (crisp without uniform neon blow-out)
+    materials.balconyLed.emissiveIntensity = glowFactor * 1.32;
+    materials.balconyLed.opacity = glowFactor * 0.88;
     materials.balconyLed.visible = glowFactor > 0.02;
 
-    materials.lobbyGlow.emissiveIntensity = THREE.MathUtils.lerp(0.32, 1.55, glowFactor);
-    materials.canopyLight.emissiveIntensity = THREE.MathUtils.lerp(0.75, 2.25, glowFactor);
+    materials.lobbyGlow.emissiveIntensity = THREE.MathUtils.lerp(0.32, 1.38, glowFactor);
+    materials.canopyLight.emissiveIntensity = THREE.MathUtils.lerp(0.75, 1.95, glowFactor);
   });
 
   const bridgeMaxFloors = cutawayActive ? Math.max(0, Math.min(17, selectedUnit.level - 2)) : 17;

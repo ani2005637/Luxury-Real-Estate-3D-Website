@@ -33,6 +33,7 @@ export function HotspotPin({
     : 'bg-[#17130F]/90 text-[#F2EDE3] border border-[#F2EDE3]/30 backdrop-blur-md shadow-[0_6px_16px_rgba(0,0,0,0.38)]';
 
   if (variant === 'arrival') {
+    const show = isActive || isHighlighted;
     return (
       <button
         type="button"
@@ -41,23 +42,24 @@ export function HotspotPin({
         onMouseLeave={() => onHoverChange?.(false)}
         onFocus={() => onHoverChange?.(true)}
         onBlur={() => onHoverChange?.(false)}
-        aria-label={`${number} ${label}`}
-        className={`group relative flex min-h-[44px] min-w-[44px] select-none items-center justify-center transition-transform duration-200 ${
-          lit ? 'z-20 scale-105' : 'hover:z-20 hover:scale-105'
-        }`}
+        aria-label={label}
+        className="group relative flex min-h-[44px] min-w-[44px] select-none items-center justify-center focus:outline-none"
       >
+        {/* Minimal architectural pinpoint dot — hidden by default, fades in smoothly on hover/tap/selection */}
         <span
-          className={`flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full text-[10px] font-semibold leading-none tabular-nums transition-colors sm:h-[26px] sm:w-[26px] sm:text-[11px] ${circleClasses}`}
+          className={`flex h-5 w-5 items-center justify-center rounded-full border border-[#F2EDE3]/55 bg-[#17130F]/35 backdrop-blur-sm transition-all duration-300 ease-out ${
+            show ? 'scale-100 opacity-100' : 'scale-75 opacity-0'
+          }`}
         >
-          {number}
+          <span className="h-2 w-2 rounded-full bg-[#F2EDE3] shadow-[0_0_10px_rgba(242,237,227,0.75)]" />
         </span>
 
-        {/* Small dark uppercase spaced pill placed strictly on the RIGHT of the dot */}
+        {/* Elegant compact location name — hidden by default, fades in smoothly on hover/tap/selection */}
         <span
-          className={`pointer-events-none absolute left-[calc(50%+17px)] top-1/2 -translate-y-1/2 whitespace-nowrap rounded-full border px-2.5 py-1 text-[9px] font-medium uppercase leading-none tracking-[0.16em] backdrop-blur-md transition-colors sm:left-[calc(50%+20px)] ${
-            lit
-              ? 'border-[#F2EDE3]/45 bg-[#17130F]/95 text-[#F2EDE3]'
-              : 'border-[#F2EDE3]/20 bg-[#17130F]/85 text-[#F2EDE3] group-hover:border-[#F2EDE3]/40'
+          className={`pointer-events-none absolute left-[calc(50%+16px)] top-1/2 -translate-y-1/2 whitespace-nowrap rounded-full border border-[#F2EDE3]/28 bg-[#17130F]/85 px-3 py-1.5 text-[10px] font-medium leading-none tracking-[0.12em] text-[#F2EDE3] shadow-[0_8px_24px_rgba(0,0,0,0.38)] backdrop-blur-md transition-all duration-300 ease-out ${
+            show
+              ? 'translate-x-0 opacity-100'
+              : '-translate-x-1 opacity-0'
           }`}
         >
           {label}

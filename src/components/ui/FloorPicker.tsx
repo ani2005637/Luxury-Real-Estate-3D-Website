@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { RESIDENCE_UNITS, getUnitById, type AvailabilityStatus } from '../../config/site';
 import { useAppStore } from '../../store/useAppStore';
@@ -10,6 +11,7 @@ const STATUS_META: Record<AvailabilityStatus, { label: string; dotClass: string 
 
 export function FloorPicker() {
   const viewMode = useAppStore((s) => s.viewMode);
+  const webglUnavailable = useAppStore((s) => s.webglUnavailable);
   const selectedFloorId = useAppStore((s) => s.selectedFloorId);
   const hoveredFloorId = useAppStore((s) => s.hoveredFloorId);
   const isOpen = useAppStore((s) => s.floorPickerOpen);
@@ -17,8 +19,17 @@ export function FloorPicker() {
   const setHoveredFloor = useAppStore((s) => s.setHoveredFloor);
   const selectFloor = useAppStore((s) => s.selectFloor);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isOpen, setOpen]);
+
   // Show on exterior home view (and allow quick switching from cutaway on desktop)
-  if (viewMode === 'room' || viewMode === 'arrival') return null;
+  if (webglUnavailable || viewMode === 'room' || viewMode === 'arrival') return null;
 
   const selectedUnit = getUnitById(selectedFloorId);
   const penthouses = RESIDENCE_UNITS.filter((u) => u.category === 'penthouse');
@@ -34,7 +45,7 @@ export function FloorPicker() {
         onMouseEnter={() => setHoveredFloor(u.id)}
         onMouseLeave={() => setHoveredFloor(null)}
         onClick={() => selectFloor(u.id, true)}
-        className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left transition-colors ${
+        className={`flex min-h-[44px] w-full items-center justify-between rounded-xl px-3 py-2 text-left transition-colors ${
           isSelected
             ? 'bg-[#F2EDE3]/14 text-[#F2EDE3]'
             : isHovered
@@ -77,7 +88,7 @@ export function FloorPicker() {
         type="button"
         onClick={() => setOpen(!isOpen)}
         aria-expanded={isOpen}
-        className="glass-panel pointer-events-auto flex items-center gap-3 rounded-full px-4 py-2.5 text-[#F2EDE3] transition-colors hover:border-[#C19A45]/50"
+        className="glass-panel pointer-events-auto flex min-h-[44px] items-center gap-3 rounded-full px-4 py-2.5 text-[#F2EDE3] transition-colors hover:border-[#C19A45]/50"
       >
         <span className="label-micro text-[#F2EDE3]/65">Choose a floor</span>
         <span className="font-sans text-[13px] font-semibold tracking-[0.04em] text-[#F2EDE3]">
@@ -93,11 +104,11 @@ export function FloorPicker() {
       {/* Dropdown panel */}
       {isOpen && (
         <div
-          className={`glass-panel pointer-events-auto w-[min(320px,calc(100vw-2rem))] overflow-hidden rounded-2xl ${
+          className={`glass-panel pointer-events-auto flex max-h-[calc(100dvh-225px)] w-[min(320px,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl sm:max-h-[min(68dvh,calc(100dvh-145px))] ${
             viewMode === 'cutaway' ? 'ml-auto mt-2.5' : 'mb-2.5 sm:mb-0 sm:mt-2.5'
           }`}
         >
-          <div className="max-h-[52vh] overflow-y-auto p-3 sm:max-h-[64vh]">
+          <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto p-3">
             <p className="label-micro px-3 pb-1.5 pt-1 text-[#C19A45]">Penthouses</p>
             <div className="space-y-0.5">{penthouses.map(renderRow)}</div>
 
@@ -107,7 +118,7 @@ export function FloorPicker() {
             <div className="space-y-0.5">{residences.map(renderRow)}</div>
           </div>
 
-          <div className="flex items-center justify-between border-t border-[#F2EDE3]/10 bg-black/20 px-4 py-2.5">
+          <div className="flex shrink-0 items-center justify-between border-t border-[#F2EDE3]/10 bg-black/20 px-4 py-2.5">
             {(['available', 'reserved', 'sold'] as const).map((status) => (
               <div key={status} className="flex items-center gap-1.5">
                 <span className={`h-2 w-2 rounded-full ${STATUS_META[status].dotClass}`} />
