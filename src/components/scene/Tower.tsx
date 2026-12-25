@@ -580,6 +580,8 @@ function PorteCochereEntrance({
             <cylinderGeometry args={[0.26, 0.3, 5.45, 24]} />
           </mesh>
         ))}
+        {/* Soft warm practical canopy downlight fill grazing the drop-off lane & vehicles */}
+        <pointLight position={[0, -1.2, 0.8]} intensity={14} distance={18} color="#ffd394" />
       </group>
 
       {/* Clear curved cylindrical glass revolving door drum (matching Image 3!) */}
@@ -685,58 +687,58 @@ export function Tower() {
         map: travTex,
         bumpMap: travBump,
         bumpScale: 0.04,
-        color: '#F2EBE0',
-        roughness: 0.48,
-        metalness: 0.04,
+        color: '#e8dac4',
+        roughness: 0.44,
+        metalness: 0.08,
       }),
       soffit: new THREE.MeshStandardMaterial({
         map: woodTex,
         bumpMap: woodBump,
         bumpScale: 0.03,
         color: '#7A4A2E',
-        roughness: 0.62,
+        roughness: 0.6,
       }),
       flutedWood: new THREE.MeshStandardMaterial({
         map: flutedTex,
         bumpMap: woodBump,
         bumpScale: 0.06,
-        color: '#8e5732',
-        roughness: 0.56,
-        metalness: 0.14,
+        color: '#965c34',
+        roughness: 0.5,
+        metalness: 0.2,
       }),
       copperBronze: new THREE.MeshStandardMaterial({
-        color: '#B57A4A',
-        roughness: 0.34,
-        metalness: 0.66,
+        color: '#bc8856',
+        roughness: 0.28,
+        metalness: 0.74,
       }),
-      // Controlled reflective architectural low-iron glazing (not flat opaque blue)
+      // Luminous smoked bronze-slate architectural curtain-wall glazing reflecting golden-hour sky
       glass: new THREE.MeshPhysicalMaterial({
-        color: '#2c4c63',
-        roughness: 0.08,
-        metalness: 0.38,
-        reflectivity: 0.9,
-        envMapIntensity: 1.35,
-        clearcoat: 0.9,
-        clearcoatRoughness: 0.06,
+        color: '#3f4c58',
+        roughness: 0.06,
+        metalness: 0.48,
+        reflectivity: 0.96,
+        envMapIntensity: 1.65,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.04,
       }),
       glassLight: new THREE.MeshPhysicalMaterial({
-        color: '#cbe3f5',
+        color: '#dbe6f0',
         transparent: true,
         opacity: 0.28,
-        roughness: 0.08,
-        metalness: 0.15,
+        roughness: 0.07,
+        metalness: 0.22,
       }),
       railing: new THREE.MeshPhysicalMaterial({
-        color: '#8ab4ca',
+        color: '#9bb6c8',
         transparent: true,
-        opacity: 0.34,
-        roughness: 0.09,
-        reflectivity: 0.85,
+        opacity: 0.32,
+        roughness: 0.08,
+        reflectivity: 0.92,
       }),
       bronze: new THREE.MeshStandardMaterial({
-        color: '#5a3e28',
-        roughness: 0.44,
-        metalness: 0.72,
+        color: '#754e2f',
+        roughness: 0.34,
+        metalness: 0.76,
       }),
       darkCore: new THREE.MeshStandardMaterial({
         color: '#322b25',
@@ -803,18 +805,19 @@ export function Tower() {
 
   useFrame(() => {
     const tod = sampleTimeOfDay(useAppStore.getState().timeOfDay, todRef.current);
-    const glowFactor = THREE.MathUtils.smoothstep(tod.nightFactor, 0.12, 0.88);
-    materials.windowGlow.emissiveIntensity = glowFactor * 1.18;
-    materials.windowGlow.opacity = glowFactor * 0.86;
+    // Warm cozy interior light activates softly at golden hour (~17.8) just like the reference launch film!
+    const glowFactor = THREE.MathUtils.smoothstep(tod.nightFactor, 0.04, 0.82);
+    materials.windowGlow.emissiveIntensity = glowFactor * 1.24;
+    materials.windowGlow.opacity = glowFactor * 0.84;
     materials.windowGlow.visible = glowFactor > 0.01;
 
-    // Restrained warm architectural edge graze (crisp without uniform neon blow-out)
-    materials.balconyLed.emissiveIntensity = glowFactor * 1.32;
-    materials.balconyLed.opacity = glowFactor * 0.88;
+    // Restrained warm champagne balcony edge graze integrated along slabs at golden hour & night
+    materials.balconyLed.emissiveIntensity = glowFactor * 1.18;
+    materials.balconyLed.opacity = glowFactor * 0.82;
     materials.balconyLed.visible = glowFactor > 0.02;
 
-    materials.lobbyGlow.emissiveIntensity = THREE.MathUtils.lerp(0.38, 1.05, glowFactor);
-    materials.canopyLight.emissiveIntensity = THREE.MathUtils.lerp(0.75, 1.85, glowFactor);
+    materials.lobbyGlow.emissiveIntensity = THREE.MathUtils.lerp(0.45, 1.12, glowFactor);
+    materials.canopyLight.emissiveIntensity = THREE.MathUtils.lerp(0.85, 1.9, glowFactor);
   });
 
   const bridgeMaxFloors = cutawayActive ? Math.max(0, Math.min(17, selectedUnit.level - 2)) : 17;
@@ -842,24 +845,34 @@ export function Tower() {
         <mesh position={[-0.6, PODIUM_HEIGHT + 0.12, 0.2]} material={materials.slab} castShadow receiveShadow>
           <boxGeometry args={[51.2, 0.46, 23.8]} />
         </mesh>
-        {/* Podium rooftop greenery border */}
-        {[-21, -17, 16, 20].map((px) => (
-          <group key={px} position={[px, PODIUM_HEIGHT + 0.55, 10.6]}>
-            <mesh material={materials.bronze}>
-              <boxGeometry args={[2.8, 0.48, 1.1]} />
+        {/* Warm recessed champagne-bronze podium fascia LED graze wrapping the terrace edge */}
+        <mesh position={[-0.6, PODIUM_HEIGHT - 0.12, 12.06]} material={materials.balconyLed}>
+          <boxGeometry args={[50.8, 0.09, 0.08]} />
+        </mesh>
+        <mesh position={[-0.6, PODIUM_HEIGHT - 0.12, -11.66]} material={materials.balconyLed}>
+          <boxGeometry args={[50.8, 0.09, 0.08]} />
+        </mesh>
+        {/* Richer landscaped podium rooftop garden planters with warm subtle accent glow */}
+        {[-22, -18, -14, 13, 17, 21].map((px) => (
+          <group key={px} position={[px, PODIUM_HEIGHT + 0.56, 10.6]}>
+            <mesh material={materials.bronze} castShadow>
+              <boxGeometry args={[3.2, 0.52, 1.35]} />
             </mesh>
-            {[0, 1.0, 2.0].map((ry, k) => (
-              <mesh key={k} position={[(k - 1) * 0.85, 0.72, 0]} rotation={[0.12, ry, 0]}>
-                <planeGeometry args={[1.6, 1.35]} />
+            {[0, 0.9, 1.8, 2.6].map((ry, k) => (
+              <mesh key={k} position={[(k - 1.5) * 0.72, 0.9, (k % 2 - 0.5) * 0.22]} rotation={[0.1, ry, 0]}>
+                <planeGeometry args={[1.85, 1.65]} />
                 <meshStandardMaterial
                   map={materials.leafSpray}
-                  color="#ffffff"
+                  color="#d2dac2"
                   alphaTest={0.35}
                   side={THREE.DoubleSide}
                   roughness={0.86}
                 />
               </mesh>
             ))}
+            <mesh position={[0, 0.3, 0.58]} material={materials.canopyLight}>
+              <sphereGeometry args={[0.075, 8, 8]} />
+            </mesh>
           </group>
         ))}
 
@@ -972,8 +985,14 @@ export function Tower() {
           <mesh position={[0, (bridgeMaxFloors * FLOOR_HEIGHT) / 2, 0]} material={materials.glass} castShadow>
             <boxGeometry args={[7.4, bridgeMaxFloors * FLOOR_HEIGHT, 6.2]} />
           </mesh>
+          {/* Warm architectural vertical bronze reveal lighting spine between the twin towers */}
+          {[-0.65, 0.65].map((sx) => (
+            <mesh key={`spine-${sx}`} position={[sx, (bridgeMaxFloors * FLOOR_HEIGHT) / 2, 3.16]} material={materials.balconyLed}>
+              <boxGeometry args={[0.14, bridgeMaxFloors * FLOOR_HEIGHT - 0.8, 0.08]} />
+            </mesh>
+          ))}
           {bridgeFloors.map((f) => (
-            <mesh key={f} position={[0, f * FLOOR_HEIGHT - 0.12, 0]} material={materials.bronze}>
+            <mesh key={f} position={[0, f * FLOOR_HEIGHT - 0.12, 0]} material={materials.copperBronze}>
               <boxGeometry args={[7.6, 0.24, 6.5]} />
             </mesh>
           ))}

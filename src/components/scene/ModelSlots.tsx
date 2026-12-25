@@ -198,6 +198,73 @@ export function GltfVehicleSlot({
   );
 }
 
+export interface PropPlacement {
+  x: number;
+  y: number;
+  z: number;
+  scale?: number;
+  rotY?: number;
+}
+
+function GltfPropInstances({
+  url,
+  placements,
+  targetHeight,
+}: {
+  url: string;
+  placements: PropPlacement[];
+  targetHeight: number;
+}) {
+  const gltf = useGLTF(url);
+
+  const objects = useMemo(() => {
+    const base = normalizeModel(gltf.scene, targetHeight);
+    return placements.map((p) => {
+      const obj = base.clone(true);
+      obj.position.set(p.x, p.y, p.z);
+      obj.rotation.set(0, p.rotY ?? 0, 0);
+      if (p.scale && p.scale !== 1) obj.scale.multiplyScalar(p.scale);
+      return obj;
+    });
+  }, [gltf.scene, placements, targetHeight]);
+
+  return (
+    <group>
+      {objects.map((obj, idx) => (
+        <primitive key={idx} object={obj} />
+      ))}
+    </group>
+  );
+}
+
+/**
+ * Renders optimized CC0 .glb architectural props (planter boxes, brass vessels, street furniture)
+ * grounded flush at placement.y with soft shadows and silent fallback if unavailable.
+ */
+export function GltfPropCluster({
+  url,
+  placements,
+  targetHeight,
+}: {
+  url: string | null;
+  placements: PropPlacement[];
+  targetHeight: number;
+}) {
+  if (!url || placements.length === 0) return null;
+
+  return (
+    <ModelErrorBoundary fallback={null}>
+      <Suspense fallback={null}>
+        <GltfPropInstances
+          url={url}
+          placements={placements}
+          targetHeight={targetHeight}
+        />
+      </Suspense>
+    </ModelErrorBoundary>
+  );
+}
+
 /**
  * Optional sharp transparent-sky panoramic skyline ring image (2:1 PNG/WebP).
  * Replaces the procedural skyline cubes immediately when set in ASSET_MANIFEST.skylineBackdrop.

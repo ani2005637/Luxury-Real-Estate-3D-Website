@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import {
@@ -13,7 +13,7 @@ import {
   getTravertineTexture,
 } from '../../utils/proceduralTextures';
 import { ASSET_MANIFEST } from '../../config/assets';
-import { GltfTreeGroup, SkylineBackdropRing } from './ModelSlots';
+import { GltfPropCluster, GltfTreeGroup, SkylineBackdropRing } from './ModelSlots';
 import { useAppStore } from '../../store/useAppStore';
 import { createTimeOfDayState, sampleTimeOfDay } from '../../utils/timeOfDay';
 
@@ -354,6 +354,15 @@ function UrbanCityNeighborhood() {
           <mesh position={[0, b.h * 0.5, 0]} material={blockMaterials} castShadow receiveShadow>
             <boxGeometry args={[b.w, b.h, b.d]} />
           </mesh>
+          {/* Architectural ground-floor retail/lobby podium band anchoring building to street */}
+          <mesh position={[0, 1.55, 0]}>
+            <boxGeometry args={[b.w + 0.5, 3.1, b.d + 0.5]} />
+            <meshStandardMaterial color="#3c3a37" roughness={0.58} metalness={0.32} />
+          </mesh>
+          <mesh position={[0, 3.18, 0]}>
+            <boxGeometry args={[b.w + 0.72, 0.24, b.d + 0.72]} />
+            <meshStandardMaterial color="#a69580" roughness={0.68} metalness={0.18} />
+          </mesh>
           {/* Subtle limestone parapet rim wrapping rooftop */}
           <mesh position={[0, b.h + 0.35, 0]}>
             <boxGeometry args={[b.w + 0.45, 0.7, b.d + 0.45]} />
@@ -372,7 +381,25 @@ function UrbanCityNeighborhood() {
         </group>
       ))}
 
-      {/* Distant commercial skyline districts */}
+      {/* Distant commercial skyline districts + slender tapered landmark spire in open right sunset sky */}
+      <group position={[28, 0, -238]} scale={[0.84, 0.82, 0.84]}>
+        <mesh position={[0, 26, 0]}>
+          <cylinderGeometry args={[6.8, 10.5, 52, 6]} />
+          <meshStandardMaterial color="#b4bcc6" roughness={0.42} metalness={0.5} />
+        </mesh>
+        <mesh position={[0, 68, 0]}>
+          <cylinderGeometry args={[3.4, 6.4, 34, 6]} />
+          <meshStandardMaterial color="#bdc5cf" roughness={0.38} metalness={0.55} />
+        </mesh>
+        <mesh position={[0, 102, 0]}>
+          <cylinderGeometry args={[0.9, 3.1, 36, 6]} />
+          <meshStandardMaterial color="#c8cfd8" roughness={0.36} metalness={0.6} />
+        </mesh>
+        <mesh position={[0, 132, 0]}>
+          <cylinderGeometry args={[0.14, 0.85, 26, 6]} />
+          <meshStandardMaterial color="#d2d8e0" roughness={0.35} metalness={0.68} />
+        </mesh>
+      </group>
       <instancedMesh ref={glassRef} args={[undefined, undefined, glassTowers.length]}>
         <boxGeometry args={[1, 1, 1]} />
         <meshStandardMaterial
@@ -580,14 +607,88 @@ function RoadMarkings() {
   );
 }
 
+const PLANTER_BOX_PLACEMENTS = [
+  { x: -14.5, y: 0.08, z: 12.1, rotY: 0 },
+  { x: -9.2, y: 0.08, z: 12.1, rotY: Math.PI },
+  { x: 8.0, y: 0.08, z: 12.1, rotY: 0 },
+  { x: 13.3, y: 0.08, z: 12.1, rotY: Math.PI },
+];
+
+const BRASS_POT_PLACEMENTS = [
+  { x: -3.7, y: 0.08, z: 10.6, rotY: 0.4 },
+  { x: 2.5, y: 0.08, z: 10.6, rotY: -0.6 },
+];
+
+// Lush botanical fern clusters seated cleanly inside the soil beds of the 4 timber planter boxes
+const PLANTER_FERN_PLACEMENTS = [
+  { x: -15.0, y: 0.88, z: 12.1, rotY: 0.2, scale: 1.0 },
+  { x: -14.0, y: 0.88, z: 12.12, rotY: 2.1, scale: 0.88 },
+  { x: -9.7, y: 0.88, z: 12.1, rotY: 1.1, scale: 0.94 },
+  { x: -8.7, y: 0.88, z: 12.08, rotY: 3.4, scale: 0.86 },
+  { x: 7.5, y: 0.88, z: 12.1, rotY: 0.6, scale: 0.96 },
+  { x: 8.5, y: 0.88, z: 12.12, rotY: 2.7, scale: 0.88 },
+  { x: 12.8, y: 0.88, z: 12.1, rotY: 1.5, scale: 0.92 },
+  { x: 13.8, y: 0.88, z: 12.08, rotY: 4.1, scale: 0.9 },
+];
+
+function usePolyHavenMap(url: string | null, repeat: number, isSrgb: boolean): THREE.Texture | null {
+  const [tex, setTex] = useState<THREE.Texture | null>(null);
+  useEffect(() => {
+    if (!url) return;
+    let active = true;
+    const loader = new THREE.TextureLoader();
+    loader.load(
+      url,
+      (loaded) => {
+        loaded.colorSpace = isSrgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+        loaded.wrapS = THREE.RepeatWrapping;
+        loaded.wrapT = THREE.RepeatWrapping;
+        loaded.repeat.set(repeat, repeat);
+        loaded.anisotropy = 4;
+        loaded.needsUpdate = true;
+        if (active) setTex(loaded);
+      },
+      undefined,
+      () => {
+        /* keep procedural fallback */
+      }
+    );
+    return () => {
+      active = false;
+    };
+  }, [url, repeat, isSrgb]);
+  return tex;
+}
+
 export function Environment() {
   const grassTex = useMemo(() => getGrassTexture(), []);
   const grassBump = useMemo(() => getGrassBumpTexture(), []);
-  const asphaltTex = useMemo(() => getAsphaltTexture(), []);
+  const procAsphaltTex = useMemo(() => getAsphaltTexture(), []);
   const asphaltBump = useMemo(() => getAsphaltBumpTexture(), []);
-  const travTex = useMemo(() => getTravertineTexture(), []);
+  const procTravTex = useMemo(() => getTravertineTexture(), []);
   const travBump = useMemo(() => getTravertineBumpTexture(), []);
   const poolTileTex = useMemo(() => getPoolTileTexture(), []);
+
+  // Poly Haven CC0 1K PBR texture stack (Diffuse + Normal + Roughness) with instant procedural fallback
+  const pbrAsphaltTex = usePolyHavenMap(ASSET_MANIFEST.textures.asphaltAlbedo, 10, true);
+  const pbrAsphaltNormal = usePolyHavenMap(
+    ASSET_MANIFEST.textures.asphaltAlbedo ? '/textures/asphalt/normal.jpg' : null,
+    10,
+    false
+  );
+  const pbrAsphaltRough = usePolyHavenMap(
+    ASSET_MANIFEST.textures.asphaltAlbedo ? '/textures/asphalt/rough.jpg' : null,
+    10,
+    false
+  );
+  const pbrStoneTex = usePolyHavenMap(ASSET_MANIFEST.textures.travertineAlbedo, 8, true);
+  const asphaltTex = pbrAsphaltTex ?? procAsphaltTex;
+  const travTex = pbrStoneTex ?? procTravTex;
+  const asphaltNormalScale = useMemo(() => new THREE.Vector2(0.4, 0.4), []);
+  // Never multiply a dark color onto a dark albedo photo texture (linear multiply crushes to black)
+  const asphaltRoadColor = pbrAsphaltTex ? '#c8cdd4' : '#4e5259';
+  const asphaltLoopColor = pbrAsphaltTex ? '#d0d5dc' : '#52565e';
+  const asphaltDropColor = pbrAsphaltTex ? '#d4d9e0' : '#565b63';
 
   return (
     <group name="site-environment">
@@ -609,7 +710,7 @@ export function Environment() {
         />
       </mesh>
 
-      {/* Low perimeter stone boundary walls defining the luxury residential campus edge */}
+      {/* Low perimeter stone boundary walls + architectural pilasters & entry gate piers */}
       {[
         { x: -49.5, z: 22, w: 0.9, d: 128 },
         { x: 48.3, z: 22, w: 0.9, d: 128 },
@@ -617,19 +718,69 @@ export function Environment() {
         { x: 29.3, z: 86.2, w: 38, d: 0.9 },
         { x: -0.6, z: -42.5, w: 98, d: 0.9 },
       ].map((w, i) => (
-        <mesh key={`wall-${i}`} position={[w.x, 0.52, w.z]} castShadow receiveShadow>
-          <boxGeometry args={[w.w, 1.04, w.d]} />
-          <meshStandardMaterial color="#cbc2b2" roughness={0.78} />
-        </mesh>
+        <group key={`wall-${i}`}>
+          <mesh position={[w.x, 0.52, w.z]} castShadow receiveShadow>
+            <boxGeometry args={[w.w, 1.04, w.d]} />
+            <meshStandardMaterial color="#cbc2b2" roughness={0.78} />
+          </mesh>
+          {/* Slim bronze coping cap running neatly along perimeter wall top */}
+          <mesh position={[w.x, 1.08, w.z]}>
+            <boxGeometry args={[w.w + 0.14, 0.09, w.d + 0.14]} />
+            <meshStandardMaterial color="#6e5339" roughness={0.44} metalness={0.62} />
+          </mesh>
+        </group>
+      ))}
+      {/* Spaced stone & bronze boundary wall pilasters framing the city block perimeter */}
+      {[
+        [-49.5, 86.2],
+        [-49.5, 54],
+        [-49.5, 22],
+        [-49.5, -10],
+        [-49.5, -42.5],
+        [48.3, 86.2],
+        [48.3, 54],
+        [48.3, 22],
+        [48.3, -10],
+        [48.3, -42.5],
+        [-30.5, 86.2],
+        [29.3, 86.2],
+      ].map(([px, pz], idx) => (
+        <group key={`pilaster-${idx}`} position={[px, 0, pz]}>
+          <mesh position={[0, 0.72, 0]} castShadow>
+            <boxGeometry args={[1.38, 1.44, 1.38]} />
+            <meshStandardMaterial color="#dfd6c6" roughness={0.72} />
+          </mesh>
+          <mesh position={[0, 1.49, 0]}>
+            <boxGeometry args={[1.5, 0.12, 1.5]} />
+            <meshStandardMaterial color="#755539" roughness={0.42} metalness={0.66} />
+          </mesh>
+        </group>
+      ))}
+      {/* Stately unbranded stone & bronze entry gate monument piers flanking the boulevard entrance */}
+      {[-12.1, 10.9].map((gx, i) => (
+        <group key={`gate-pier-${i}`} position={[gx, 0, 86.2]}>
+          <mesh position={[0, 1.25, 0]} castShadow receiveShadow>
+            <boxGeometry args={[1.95, 2.5, 1.95]} />
+            <meshStandardMaterial color="#e0d6c4" roughness={0.62} />
+          </mesh>
+          <mesh position={[0, 2.58, 0]}>
+            <boxGeometry args={[2.16, 0.16, 2.16]} />
+            <meshStandardMaterial color="#9c7246" roughness={0.34} metalness={0.74} />
+          </mesh>
+          <mesh position={[0, 2.38, 0]}>
+            <boxGeometry args={[1.7, 0.1, 1.7]} />
+            <meshStandardMaterial color="#ffdfaa" emissive="#ffc56e" emissiveIntensity={1.2} toneMapped={false} />
+          </mesh>
+        </group>
       ))}
 
-      {/* Structured manicured courtyard garden lawns inside crisp stone frames (NOT empty fields!) */}
+      {/* Structured manicured courtyard garden lawns with pedestrian cross-walkways & stone benches */}
       {[
-        { x: -31, z: 65, w: 22, d: 28 },
-        { x: 29.8, z: 65, w: 22, d: 28 },
-        { x: -35, z: 2, w: 20, d: 34 },
-        { x: 33.8, z: 2, w: 20, d: 34 },
-        { x: -0.6, z: -26, w: 68, d: 20 },
+        { x: -31, z: 65, w: 22, d: 28, addWalk: true },
+        { x: 29.8, z: 65, w: 22, d: 28, addWalk: true },
+        { x: -35, z: 2, w: 20, d: 34, addWalk: false },
+        { x: 33.8, z: 2, w: 20, d: 34, addWalk: true },
+        { x: -0.6, z: -26, w: 68, d: 20, addWalk: true },
       ].map((lawn, i) => (
         <group key={`parterre-${i}`} position={[lawn.x, 0, lawn.z]}>
           <mesh position={[0, 0.06, 0]} receiveShadow>
@@ -638,8 +789,25 @@ export function Environment() {
           </mesh>
           <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.128, 0]} receiveShadow>
             <planeGeometry args={[lawn.w, lawn.d]} />
-            <meshStandardMaterial map={grassTex} bumpMap={grassBump} bumpScale={0.05} color="#d6ddcd" roughness={0.94} />
+            <meshStandardMaterial map={grassTex} bumpMap={grassBump} bumpScale={0.05} color="#b4bca6" roughness={0.95} />
           </mesh>
+          {lawn.addWalk && (
+            <>
+              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.136, 0]} receiveShadow>
+                <planeGeometry args={[lawn.w + 0.6, 2.2]} />
+                <meshStandardMaterial map={travTex} color="#e2dacb" roughness={0.76} />
+              </mesh>
+              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.136, 0]} receiveShadow>
+                <planeGeometry args={[2.2, lawn.d + 0.6]} />
+                <meshStandardMaterial map={travTex} color="#e2dacb" roughness={0.76} />
+              </mesh>
+              {/* Low stone architectural garden bench framing the central intersection */}
+              <mesh position={[2.2, 0.34, 2.2]} castShadow>
+                <boxGeometry args={[2.2, 0.38, 0.68]} />
+                <meshStandardMaterial color="#dfd6c6" roughness={0.68} />
+              </mesh>
+            </>
+          )}
         </group>
       ))}
 
@@ -678,30 +846,30 @@ export function Environment() {
         {/* Main front city avenue (z = 88..104) */}
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.036, 96]} receiveShadow>
           <planeGeometry args={[520, 16]} />
-          <meshStandardMaterial map={asphaltTex} bumpMap={asphaltBump} bumpScale={0.04} color="#4e5259" roughness={0.86} />
+          <meshStandardMaterial map={asphaltTex} bumpMap={asphaltBump} bumpScale={0.04} color={asphaltRoadColor} roughness={0.86} />
         </mesh>
         {/* Rear urban street (z = -48) */}
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.036, -49]} receiveShadow>
           <planeGeometry args={[520, 12]} />
-          <meshStandardMaterial map={asphaltTex} bumpMap={asphaltBump} bumpScale={0.04} color="#4e5259" roughness={0.86} />
+          <meshStandardMaterial map={asphaltTex} bumpMap={asphaltBump} bumpScale={0.04} color={asphaltRoadColor} roughness={0.86} />
         </mesh>
         {/* Left & Right north-south urban neighborhood avenues framing our city block! */}
         {[-57, 55.8].map((sx) => (
           <mesh key={`ns-${sx}`} rotation={[-Math.PI / 2, 0, 0]} position={[sx, 0.036, 24]} receiveShadow>
             <planeGeometry args={[12.5, 162]} />
-            <meshStandardMaterial map={asphaltTex} bumpMap={asphaltBump} bumpScale={0.04} color="#4e5259" roughness={0.86} />
+            <meshStandardMaterial map={asphaltTex} bumpMap={asphaltBump} bumpScale={0.04} color={asphaltRoadColor} roughness={0.86} />
           </mesh>
         ))}
 
         {/* Wide divided entrance & exit boulevard (20.4 m asphalt + median) */}
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[ROUNDABOUT_CENTER_X, 0.04, 65.5]} receiveShadow>
           <planeGeometry args={[19.2, 46.5]} />
-          <meshStandardMaterial map={asphaltTex} bumpMap={asphaltBump} bumpScale={0.04} color="#4e5259" roughness={0.86} />
+          <meshStandardMaterial map={asphaltTex} bumpMap={asphaltBump} bumpScale={0.04} color={asphaltRoadColor} roughness={0.86} />
         </mesh>
         {/* Flared apron connecting boulevard seamlessly into circular roundabout */}
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[ROUNDABOUT_CENTER_X, 0.041, 43.2]} receiveShadow>
           <planeGeometry args={[24.8, 9.6]} />
-          <meshStandardMaterial map={asphaltTex} bumpMap={asphaltBump} bumpScale={0.04} color="#4e5259" roughness={0.86} />
+          <meshStandardMaterial map={asphaltTex} bumpMap={asphaltBump} bumpScale={0.04} color={asphaltRoadColor} roughness={0.86} />
         </mesh>
 
         {/* Raised stone median island dividing INBOUND (+X) and OUTBOUND (-X) lanes */}
@@ -723,7 +891,16 @@ export function Environment() {
         {/* Wide 12.35 m circular driveway around the smaller fountain (r = 3.65..16.0 m) */}
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[ROUNDABOUT_CENTER_X, 0.042, ROUNDABOUT_CENTER_Z]} receiveShadow>
           <circleGeometry args={[ROUNDABOUT_OUTER_RADIUS, 64]} />
-          <meshStandardMaterial map={asphaltTex} bumpMap={asphaltBump} bumpScale={0.04} color="#52565e" roughness={0.86} />
+          <meshStandardMaterial
+            map={asphaltTex}
+            normalMap={pbrAsphaltNormal ?? undefined}
+            normalScale={asphaltNormalScale}
+            roughnessMap={pbrAsphaltRough ?? undefined}
+            bumpMap={pbrAsphaltNormal ? undefined : asphaltBump}
+            bumpScale={0.04}
+            color={asphaltLoopColor}
+            roughness={pbrAsphaltRough ? 1.0 : 0.86}
+          />
         </mesh>
         {/* Subtle stone curb rim around outer roundabout edge */}
         <mesh position={[ROUNDABOUT_CENTER_X, 0.085, ROUNDABOUT_CENTER_Z]} rotation={[Math.PI / 2, 0, 0]} receiveShadow>
@@ -731,15 +908,35 @@ export function Environment() {
           <meshStandardMaterial color="#d8d0c1" roughness={0.76} />
         </mesh>
 
-        {/* Dedicated porte-cochère drop-off slip lane (distinct warm charcoal granite apron!) */}
+        {/* Dedicated porte-cochère drop-off slip lane (distinct warm granite apron + brass inlay trim!) */}
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[ROUNDABOUT_CENTER_X, 0.043, 17.5]} receiveShadow>
           <planeGeometry args={[33.6, 9.6]} />
-          <meshStandardMaterial map={asphaltTex} bumpMap={asphaltBump} bumpScale={0.04} color="#565b63" roughness={0.86} />
+          <meshStandardMaterial map={asphaltTex} bumpMap={asphaltBump} bumpScale={0.04} color={asphaltDropColor} roughness={0.86} />
         </mesh>
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[ROUNDABOUT_CENTER_X, 0.048, 15.8]} receiveShadow>
           <planeGeometry args={[26.5, 5.2]} />
-          <meshStandardMaterial map={travTex} color="#9e9991" roughness={0.76} />
+          <meshStandardMaterial map={travTex} color="#aba398" roughness={0.7} />
         </mesh>
+        {/* Crisp brushed-bronze inlay edging framing the valet drop-off zone */}
+        {[13.2, 18.4].map((ez) => (
+          <mesh key={`drop-edge-${ez}`} rotation={[-Math.PI / 2, 0, 0]} position={[ROUNDABOUT_CENTER_X, 0.052, ez]}>
+            <planeGeometry args={[26.5, 0.14]} />
+            <meshStandardMaterial color="#9c7246" roughness={0.38} metalness={0.72} />
+          </mesh>
+        ))}
+        {/* Slim architectural bronze bollard pins along the pedestrian lobby curb */}
+        {[-12, -8, -4.4, 3.2, 7.2, 11.2].map((bx) => (
+          <group key={`curb-pin-${bx}`} position={[bx, 0, 12.9]}>
+            <mesh position={[0, 0.42, 0]} castShadow>
+              <cylinderGeometry args={[0.06, 0.07, 0.72, 10]} />
+              <meshStandardMaterial color="#3c2f24" roughness={0.44} metalness={0.72} />
+            </mesh>
+            <mesh position={[0, 0.8, 0]}>
+              <sphereGeometry args={[0.075, 8, 8]} />
+              <meshStandardMaterial color="#ffe4b5" emissive="#ffc46b" emissiveIntensity={1.1} toneMapped={false} />
+            </mesh>
+          </group>
+        ))}
 
         {/* Raised pale travertine entrance pedestrian plaza directly in front of the lobby */}
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[ROUNDABOUT_CENTER_X, 0.075, 6.2]} receiveShadow>
@@ -779,19 +976,20 @@ export function Environment() {
           </mesh>
           <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.415, 0]}>
             <circleGeometry args={[FOUNTAIN_BASIN_RADIUS - 0.26, 48]} />
-            <meshStandardMaterial map={poolTileTex} color="#237e91" roughness={0.32} metalness={0.12} />
+            <meshStandardMaterial map={poolTileTex} color="#165e70" roughness={0.34} metalness={0.14} />
           </mesh>
           <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.43, 0]}>
             <circleGeometry args={[FOUNTAIN_BASIN_RADIUS - 0.25, 48]} />
             <meshPhysicalMaterial
-              color="#1b5e72"
+              color="#0e4f63"
               transparent
-              opacity={0.48}
-              roughness={0.05}
+              opacity={0.72}
+              roughness={0.04}
               metalness={0.22}
               reflectivity={0.95}
-              clearcoat={1.0}
-              clearcoatRoughness={0.04}
+              envMapIntensity={0.95}
+              clearcoat={0.9}
+              clearcoatRoughness={0.03}
             />
           </mesh>
           <mesh position={[0, 0.62, 0]} castShadow>
@@ -800,6 +998,23 @@ export function Environment() {
           </mesh>
         </group>
       </group>
+
+      {/* Optimized Poly Haven CC0 .glb architectural planters & brass vessels framing the Arrival plaza */}
+      <GltfPropCluster
+        url={ASSET_MANIFEST.models.planterBox}
+        placements={PLANTER_BOX_PLACEMENTS}
+        targetHeight={1.05}
+      />
+      <GltfPropCluster
+        url={ASSET_MANIFEST.models.brassPot}
+        placements={BRASS_POT_PLACEMENTS}
+        targetHeight={0.85}
+      />
+      <GltfPropCluster
+        url={ASSET_MANIFEST.models.planterFern}
+        placements={PLANTER_FERN_PLACEMENTS}
+        targetHeight={0.78}
+      />
 
       <CuratedCampusTrees />
       <BoulevardLights />

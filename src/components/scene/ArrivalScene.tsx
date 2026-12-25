@@ -439,11 +439,11 @@ function LuxuryCar({
       <mesh geometry={bodyGeo} castShadow receiveShadow>
         <meshPhysicalMaterial
           color={bodyColor}
-          roughness={isLightPaint ? 0.2 : 0.16}
-          metalness={isLightPaint ? 0.36 : 0.62}
+          roughness={isLightPaint ? 0.18 : 0.14}
+          metalness={isLightPaint ? 0.38 : 0.66}
           clearcoat={1.0}
-          clearcoatRoughness={0.05}
-          envMapIntensity={1.45}
+          clearcoatRoughness={0.04}
+          envMapIntensity={1.65}
         />
       </mesh>
 
@@ -451,11 +451,11 @@ function LuxuryCar({
       <mesh geometry={glassGeo}>
         <meshPhysicalMaterial
           color="#131c26"
-          roughness={0.05}
-          metalness={0.82}
+          roughness={0.04}
+          metalness={0.86}
           clearcoat={1.0}
-          clearcoatRoughness={0.03}
-          envMapIntensity={1.45}
+          clearcoatRoughness={0.02}
+          envMapIntensity={1.7}
         />
       </mesh>
 
@@ -463,11 +463,11 @@ function LuxuryCar({
       <mesh geometry={roofGeo} castShadow>
         <meshPhysicalMaterial
           color={bodyColor}
-          roughness={isLightPaint ? 0.2 : 0.16}
-          metalness={isLightPaint ? 0.36 : 0.6}
+          roughness={isLightPaint ? 0.18 : 0.14}
+          metalness={isLightPaint ? 0.38 : 0.64}
           clearcoat={1.0}
-          clearcoatRoughness={0.05}
-          envMapIntensity={1.45}
+          clearcoatRoughness={0.04}
+          envMapIntensity={1.65}
         />
       </mesh>
 
@@ -497,12 +497,12 @@ function LuxuryCar({
             <boxGeometry args={[0.04, isSuv ? 0.48 : 0.38, 0.1]} />
             <meshStandardMaterial color="#101419" roughness={0.22} metalness={0.55} />
           </mesh>
-          {/* Thin C-pillar body trim */}
+          {/* Thin C-pillar body trim angled forward to follow the rear roofline */}
           <mesh
-            position={[px, isSuv ? 1.35 : 1.13, isSuv ? -1.86 : -1.24]}
-            rotation={[isSuv ? -0.22 : -0.68, 0, 0]}
+            position={[px, isSuv ? 1.35 : 1.12, isSuv ? -1.84 : -1.16]}
+            rotation={[isSuv ? 0.22 : 0.62, 0, 0]}
           >
-            <boxGeometry args={[0.055, isSuv ? 0.54 : 0.46, isSuv ? 0.24 : 0.18]} />
+            <boxGeometry args={[0.055, isSuv ? 0.5 : 0.42, isSuv ? 0.22 : 0.16]} />
             <meshPhysicalMaterial
               color={bodyColor}
               roughness={0.2}
@@ -669,9 +669,9 @@ export function ArrivalScene() {
 
   useFrame(() => {
     const tod = sampleTimeOfDay(useAppStore.getState().timeOfDay, todRef.current);
-    const night = THREE.MathUtils.smoothstep(tod.nightFactor, 0.12, 0.85);
-    headlightMat.emissiveIntensity = THREE.MathUtils.lerp(0.35, 2.4, night);
-    taillightMat.emissiveIntensity = THREE.MathUtils.lerp(0.35, 2.15, night);
+    const night = THREE.MathUtils.smoothstep(tod.nightFactor, 0.08, 0.85);
+    headlightMat.emissiveIntensity = THREE.MathUtils.lerp(0.55, 2.35, night);
+    taillightMat.emissiveIntensity = THREE.MathUtils.lerp(0.65, 2.15, night);
   });
 
   return (

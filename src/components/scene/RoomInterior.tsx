@@ -7,6 +7,7 @@ import { ASSET_MANIFEST, type PanoramaEntry } from '../../config/assets';
 import { getUnitById, type RoomData } from '../../config/site';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useAppStore } from '../../store/useAppStore';
+import { createTimeOfDayState, sampleTimeOfDay } from '../../utils/timeOfDay';
 import { HotspotPin } from '../ui/HotspotPin';
 
 interface LookControlsProps {
@@ -182,6 +183,25 @@ function usePanoramaTexture(entry: PanoramaEntry | null): THREE.Texture | null {
  */
 function PhotorealPanoramaSurface({ entry }: { entry: PanoramaEntry }) {
   const tex = usePanoramaTexture(entry);
+  const matRef = useRef<THREE.MeshBasicMaterial>(null);
+  const todRef = useRef(createTimeOfDayState());
+  const tintRef = useRef(new THREE.Color('#ffffff'));
+  const dayCol = useRef(new THREE.Color('#ffffff'));
+  const duskCol = useRef(new THREE.Color('#fff0df'));
+  const nightCol = useRef(new THREE.Color('#dcd0c2'));
+
+  // Subtle editorial color-temperature grading syncing room ambience cleanly with time-of-day
+  useFrame(() => {
+    if (!matRef.current) return;
+    const tod = sampleTimeOfDay(useAppStore.getState().timeOfDay, todRef.current);
+    const n = tod.nightFactor;
+    if (n < 0.45) {
+      tintRef.current.copy(dayCol.current).lerp(duskCol.current, n / 0.45);
+    } else {
+      tintRef.current.copy(duskCol.current).lerp(nightCol.current, (n - 0.45) / 0.55);
+    }
+    matRef.current.color.copy(tintRef.current);
+  });
 
   if (!tex) {
     return (
@@ -196,7 +216,7 @@ function PhotorealPanoramaSurface({ entry }: { entry: PanoramaEntry }) {
     return (
       <mesh scale={[-1, 1, 1]}>
         <sphereGeometry args={[42, 64, 40]} />
-        <meshBasicMaterial map={tex} side={THREE.DoubleSide} toneMapped={false} />
+        <meshBasicMaterial ref={matRef} map={tex} side={THREE.DoubleSide} toneMapped={false} />
       </mesh>
     );
   }
@@ -213,7 +233,7 @@ function PhotorealPanoramaSurface({ entry }: { entry: PanoramaEntry }) {
       <cylinderGeometry
         args={[radius, radius, height, 72, 1, true, thetaStart, thetaLength]}
       />
-      <meshBasicMaterial map={tex} side={THREE.DoubleSide} toneMapped={false} />
+      <meshBasicMaterial ref={matRef} map={tex} side={THREE.DoubleSide} toneMapped={false} />
     </mesh>
   );
 }
@@ -258,8 +278,8 @@ export function RoomInterior() {
           const targetRoom = unit.rooms.find((r) => r.id === hs.targetRoomId);
           const num = targetRoom?.number ?? String(idx + 2).padStart(2, '0');
           const total = room.hotspots.length;
-          const xSpread = total === 1 ? 0 : (idx / (total - 1) - 0.5) * 5.6;
-          const yOffset = -0.3 + (idx % 2) * 0.25;
+          const xSpread = total === 1 ? 0 : (idx / (total - 1) - 0.5) * 5.2;
+          const yOffset = -0.05 + (idx % 2) * 0.3;
           return (
             <Html key={hs.id} position={[xSpread, yOffset, -8.5]} center style={{ pointerEvents: 'auto' }}>
               <HotspotPin

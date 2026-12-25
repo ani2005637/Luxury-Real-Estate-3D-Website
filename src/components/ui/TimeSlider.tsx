@@ -21,14 +21,14 @@ export function TimeSlider() {
     <div
       className={`pointer-events-none fixed bottom-5 z-20 flex select-none px-4 ${
         viewMode === 'arrival'
-          ? 'inset-x-0 justify-center lg:inset-x-auto lg:right-6 lg:justify-end lg:px-0'
+          ? 'inset-x-0 justify-center xl:inset-x-auto xl:right-6 xl:justify-end xl:px-0'
           : 'inset-x-0 justify-center sm:bottom-6'
       }`}
     >
       <div
         className={`glass-panel pointer-events-auto relative w-full rounded-full px-4 py-3 ${
           viewMode === 'arrival'
-            ? 'max-w-[330px] lg:w-[290px]'
+            ? 'max-w-[330px] xl:w-[276px]'
             : 'max-w-[330px] sm:max-w-[390px] sm:px-5 sm:py-3.5'
         }`}
       >

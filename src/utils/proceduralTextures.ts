@@ -575,60 +575,59 @@ export function getCityFacadeTextures(): {
 
   const rand = makeSeededRandom(505);
 
-  // Subtle vertical atmospheric reflection gradient across curtain-wall glass towers
+  // Soft refined warm-slate architectural curtain-wall gradient (NO harsh zebra stripes!)
   const skyGrad = ctxM.createLinearGradient(0, 0, 0, h);
-  skyGrad.addColorStop(0, '#c8d6e4');
-  skyGrad.addColorStop(0.55, '#9ab0c4');
-  skyGrad.addColorStop(1, '#7c8ea0');
+  skyGrad.addColorStop(0, '#c0c8d2');
+  skyGrad.addColorStop(0.55, '#9ea8b4');
+  skyGrad.addColorStop(1, '#848d98');
   ctxM.fillStyle = skyGrad;
   ctxM.fillRect(0, 0, w, h);
 
   ctxE.fillStyle = '#000000';
   ctxE.fillRect(0, 0, w, h);
 
-  const cols = 12;
-  const rows = 44;
+  const cols = 10;
+  const rows = 36;
   const cw = w / cols;
   const rh = h / rows;
 
-  // Crisp spandrel horizontal bands every floor
+  // Delicate architectural spandrel bands every floor
   for (let r = 0; r < rows; r++) {
-    ctxM.fillStyle = r % 10 === 0 ? '#5c6c7c' : '#8596a8';
-    ctxM.fillRect(0, r * rh, w, 4);
+    ctxM.fillStyle = r % 9 === 0 ? '#6e7680' : '#969fa8';
+    ctxM.fillRect(0, r * rh, w, 3);
   }
 
-  // Sharp glass window panes with architectural mullions, mechanical dark bands & varied blue-hour occupancy
+  // Calm champagne-slate curtain-wall panes with subtle reflection variance
   for (let r = 1; r < rows - 1; r++) {
-    const isMechanical = r % 11 === 0 || r === rows - 2;
-    const floorLitProb = isMechanical ? 0.02 : rand() > 0.3 ? 0.2 + rand() * 0.28 : 0.06;
-    const isOfficeStrip = rand() > 0.78;
+    const isMechanical = r % 9 === 0 || r === rows - 2;
+    const floorLitProb = isMechanical ? 0.02 : rand() > 0.35 ? 0.18 + rand() * 0.24 : 0.05;
+    const isOfficeStrip = rand() > 0.82;
     for (let c = 0; c < cols; c++) {
       const shade = rand();
       ctxM.fillStyle = isMechanical
-        ? '#394858'
-        : shade > 0.72
-          ? '#a9c3da'
-          : shade > 0.38
-            ? '#6c88a2'
-            : '#4e667e';
-      ctxM.fillRect(c * cw + 3, r * rh + 4, cw - 6, rh - 6);
+        ? '#58616c'
+        : shade > 0.7
+          ? '#a9b8c7'
+          : shade > 0.36
+            ? '#8494a4'
+            : '#6f7e8e';
+      ctxM.fillRect(c * cw + 3, r * rh + 3, cw - 6, rh - 5);
 
-      // Subtle specular glint highlight on glass corners
-      if (!isMechanical && shade > 0.8) {
-        ctxM.fillStyle = 'rgba(235, 246, 255, 0.2)';
-        ctxM.fillRect(c * cw + 4, r * rh + 5, (cw - 8) * 0.45, rh - 8);
+      if (!isMechanical && shade > 0.82) {
+        ctxM.fillStyle = 'rgba(255, 240, 218, 0.16)';
+        ctxM.fillRect(c * cw + 4, r * rh + 4, (cw - 8) * 0.42, rh - 7);
       }
 
       if (rand() < floorLitProb) {
         const bright = rand();
         ctxE.fillStyle = isOfficeStrip
-          ? '#b8cce2'
+          ? '#c4d2e2'
           : bright > 0.65
-            ? '#f0cfa0'
+            ? '#f5d29c'
             : bright > 0.28
               ? '#c99c68'
               : '#7d6952';
-        ctxE.fillRect(c * cw + 4, r * rh + 5, cw - 8, rh - 8);
+        ctxE.fillRect(c * cw + 4, r * rh + 4, cw - 8, rh - 7);
       }
     }
   }

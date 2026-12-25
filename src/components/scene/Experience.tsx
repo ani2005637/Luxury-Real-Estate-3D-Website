@@ -1,6 +1,6 @@
-import React, { Component, useEffect, useState } from 'react';
-import { Canvas } from '@react-three/fiber';
-import { Bloom, EffectComposer, HueSaturation, ToneMapping } from '@react-three/postprocessing';
+import React, { Component, useEffect, useRef, useState } from 'react';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { Bloom, EffectComposer, HueSaturation, ToneMapping, Vignette } from '@react-three/postprocessing';
 import { ToneMappingMode } from 'postprocessing';
 import * as THREE from 'three';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
@@ -37,6 +37,31 @@ class SceneErrorBoundary extends Component<
   render() {
     return this.state.hasError ? this.props.fallback : this.props.children;
   }
+}
+
+function ScenePerfProbe() {
+  const { gl } = useThree();
+  const accumRef = useRef({ time: 0, frames: 0 });
+
+  useFrame((_, delta) => {
+    const a = accumRef.current;
+    a.time += delta;
+    a.frames += 1;
+    if (a.time >= 1.0) {
+      const fps = Math.round(a.frames / a.time);
+      (window as unknown as Record<string, unknown>).__SCENE_STATS__ = {
+        calls: gl.info.render.calls,
+        triangles: gl.info.render.triangles,
+        geometries: gl.info.memory.geometries,
+        textures: gl.info.memory.textures,
+        fps,
+      };
+      a.time = 0;
+      a.frames = 0;
+    }
+  });
+
+  return null;
 }
 
 export function Experience() {
@@ -118,6 +143,7 @@ export function Experience() {
           style={{ display: 'block', width: '100%', height: '100%' }}
           className="block h-full w-full touch-none"
         >
+          <ScenePerfProbe />
           {inRoom ? (
             <RoomInterior />
           ) : (
@@ -134,11 +160,12 @@ export function Experience() {
             <EffectComposer multisampling={0}>
               <Bloom
                 mipmapBlur
-                luminanceThreshold={1.08}
-                intensity={0.34}
-                radius={0.5}
+                luminanceThreshold={1.06}
+                intensity={0.32}
+                radius={0.55}
               />
-              <HueSaturation saturation={0.12} />
+              <HueSaturation saturation={0.08} />
+              <Vignette offset={0.28} darkness={0.3} />
               <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
             </EffectComposer>
           )}

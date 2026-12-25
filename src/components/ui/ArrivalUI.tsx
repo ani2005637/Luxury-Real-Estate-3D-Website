@@ -18,8 +18,8 @@ export function ArrivalUI() {
       {/* Readable bottom gradient scrim keeping ARRIVAL label and compact cards crisp over light paving */}
       <div className="pointer-events-none fixed inset-x-0 bottom-0 h-64 bg-gradient-to-t from-black/80 via-black/45 to-transparent" />
 
-      {/* Bottom-left matched layout: round back button + ARRIVAL label + serif title above 3 compact cards */}
-      <div className="pointer-events-none fixed inset-x-0 bottom-[102px] flex flex-col items-start gap-2.5 px-4 lg:bottom-5 lg:right-[330px] lg:px-6">
+      {/* Bottom-left matched layout: round back button + ARRIVAL label + serif title above 3 compact unnumbered cards */}
+      <div className="pointer-events-none fixed inset-x-0 bottom-[106px] flex flex-col items-start gap-2.5 px-4 xl:bottom-5 xl:right-[320px] xl:px-6">
         <div className="pointer-events-auto flex items-center gap-3">
           <button
             type="button"
@@ -30,11 +30,11 @@ export function ArrivalUI() {
             <ArrowLeft className="h-4 w-4" />
           </button>
 
-          <div className="flex flex-col">
-            <span className="text-[9px] font-medium uppercase leading-none tracking-[0.22em] text-[#F2EDE3]/70">
-              Arrival
+          <div className="flex flex-col rounded-xl border border-[#F2EDE3]/10 bg-[#17130F]/65 px-3.5 py-2 backdrop-blur-md">
+            <span className="text-[9px] font-medium uppercase leading-none tracking-[0.22em] text-[#E5C170]">
+              Property entry
             </span>
-            <h1 className="mt-0.5 font-serif text-[28px] font-normal leading-none text-[#F2EDE3] drop-shadow-md sm:text-[32px]">
+            <h1 className="mt-1 font-serif text-[26px] font-normal leading-none text-[#F2EDE3] drop-shadow-md sm:text-[30px]">
               Arrival
             </h1>
           </div>

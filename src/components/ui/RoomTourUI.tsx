@@ -110,8 +110,8 @@ export function RoomTourUI() {
             'radial-gradient(ellipse at center, rgba(16,13,10,0) 56%, rgba(16,13,10,0.34) 100%)',
         }}
       />
-      {/* Subtle bottom gradient scrim keeping room title and pills crisp */}
-      <div className="pointer-events-none fixed inset-x-0 bottom-0 h-52 bg-gradient-to-t from-black/62 via-black/26 to-transparent" />
+      {/* Refined bottom gradient scrim keeping room eyebrow, serif title & pills crisp over sunlit stone floors */}
+      <div className="pointer-events-none fixed inset-x-0 bottom-0 h-64 bg-gradient-to-t from-black/80 via-black/42 to-transparent" />
 
       {/* Bottom: numbered room pills + large serif title + subtitle + CTA */}
       <div className="pointer-events-none fixed inset-x-0 bottom-0 flex flex-col gap-3 px-4 pb-5 sm:px-8 sm:pb-7">
@@ -146,13 +146,13 @@ export function RoomTourUI() {
         {/* Title row + Book CTA */}
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <p className="label-micro mb-1 text-[#C19A45]">
+            <p className="label-micro mb-1 text-[#E5C170] drop-shadow-sm">
               {unit.unit} · {unit.name} · Room {room.number}
             </p>
-            <h1 className="font-serif text-[36px] font-normal leading-none text-[#F2EDE3] drop-shadow-md sm:text-[50px]">
+            <h1 className="font-serif text-[36px] font-normal leading-none text-[#F2EDE3] drop-shadow-[0_4px_16px_rgba(0,0,0,0.45)] sm:text-[50px]">
               {room.name}
             </h1>
-            <p className="mt-1 text-[11px] uppercase tracking-[0.18em] text-[#F2EDE3]/75">
+            <p className="mt-1 text-[11px] uppercase tracking-[0.18em] text-[#F2EDE3]/85 drop-shadow-sm">
               {room.subtitle}
             </p>
           </div>

@@ -24,6 +24,9 @@ export interface AssetManifest {
     luxurySuv: string | null;
     loungeChair: string | null;
     diningChair: string | null;
+    planterBox: string | null;
+    brassPot: string | null;
+    planterFern: string | null;
   };
   skylineBackdrop: string | null;
   textures: {
@@ -40,9 +43,11 @@ export interface AssetManifest {
 
 export const ASSET_MANIFEST: AssetManifest = {
   hdri: {
-    day: null,
-    sunset: null,
-    night: null,
+    // CC0 1K equirectangular HDRIs sourced from Poly Haven (see ASSET_LICENSES.md).
+    // day -> golden-hour sunset pure sky; sunset -> blue-hour dusk pure sky; night -> starry night sky.
+    day: '/hdri/golden-hour.hdr',
+    sunset: '/hdri/blue-hour.hdr',
+    night: '/hdri/night.hdr',
   },
   models: {
     // Example when added to public/models/:
@@ -58,13 +63,17 @@ export const ASSET_MANIFEST: AssetManifest = {
     luxurySuv: null,
     loungeChair: null,
     diningChair: null,
+    planterBox: '/models/street-furniture/planter-box.glb',
+    brassPot: '/models/street-furniture/brass-pot.glb',
+    planterFern: '/models/vegetation/fern.glb',
   },
   skylineBackdrop: null,
   textures: {
     marbleAlbedo: null,
-    walnutAlbedo: null,
+    walnutAlbedo: '/textures/wood/diff.jpg',
     grassAlbedo: null,
-    asphaltAlbedo: null,
+    asphaltAlbedo: '/textures/asphalt/diff.jpg',
+    // Keep bright sunlit procedural travertine on the main plaza (granite_tile_02 is dark brown and saved in public/textures/stone/)
     travertineAlbedo: null,
   },
   panoramas: {

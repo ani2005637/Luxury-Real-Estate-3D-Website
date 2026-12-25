@@ -61,7 +61,7 @@ export const SITE_CONFIG = {
   },
   defaultFloorId: '14B',
   defaultPenthouseId: 'PH20',
-  defaultTimeOfDay: 16.5,
+  defaultTimeOfDay: 17.85,
   bookingSlots: ['Morning', 'Afternoon', 'Golden hour'] as const,
   bookingDisclaimer:
     'A private advisor confirms within 24 hours. This is a concept — no data leaves your browser.',

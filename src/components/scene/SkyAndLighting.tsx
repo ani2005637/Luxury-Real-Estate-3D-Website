@@ -1,10 +1,100 @@
 import type React from 'react';
-import { useMemo, useRef } from 'react';
+import { Component, Suspense, useMemo, useRef } from 'react';
 import { Environment as DreiEnvironment, Lightformer } from '@react-three/drei';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
+import { ASSET_MANIFEST } from '../../config/assets';
 import { useAppStore } from '../../store/useAppStore';
 import { createTimeOfDayState, sampleTimeOfDay } from '../../utils/timeOfDay';
+
+type HdriBand = 'day' | 'sunset' | 'night';
+
+function pickHdriBand(hourInput: number): HdriBand {
+  const h = ((hourInput % 24) + 24) % 24;
+  if (h >= 19.6 || h < 5.8) return 'night';
+  if (h >= 18.2 || h < 6.8) return 'sunset';
+  return 'day';
+}
+
+function ProceduralEnvironment() {
+  return (
+    <DreiEnvironment resolution={256} frames={1}>
+      {/* Cool slate-blue upper sky dome reflection */}
+      <Lightformer
+        form="ring"
+        intensity={1.75}
+        color="#9fc4ec"
+        position={[0, 16, 0]}
+        rotation={[Math.PI / 2, 0, 0]}
+        scale={30}
+      />
+      {/* Warm golden-peach sunset horizon band reflecting across curved tower glazing */}
+      <Lightformer
+        form="rect"
+        intensity={2.45}
+        color="#f4ba7c"
+        position={[-22, 3.5, 16]}
+        rotation={[0, Math.PI * 0.35, 0]}
+        scale={[38, 9, 1]}
+      />
+      <Lightformer
+        form="rect"
+        intensity={1.85}
+        color="#e8c39b"
+        position={[20, 4.5, -14]}
+        rotation={[0, -Math.PI * 0.72, 0]}
+        scale={[34, 8, 1]}
+      />
+      {/* Low-angle golden sun disc highlight */}
+      <Lightformer
+        form="circle"
+        intensity={4.2}
+        color="#ffdfb0"
+        position={[18, 6, 14]}
+        scale={8}
+      />
+      {/* Warm neutral stone ground bounce (zero green cast) */}
+      <Lightformer
+        form="rect"
+        intensity={0.42}
+        color="#cabca9"
+        position={[0, -5, 0]}
+        rotation={[-Math.PI / 2, 0, 0]}
+        scale={[34, 34, 1]}
+      />
+    </DreiEnvironment>
+  );
+}
+
+class HdriErrorBoundary extends Component<
+  { fallback: React.ReactNode; children: React.ReactNode },
+  { hasError: boolean }
+> {
+  state = { hasError: false };
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+  render() {
+    return this.state.hasError ? this.props.fallback : this.props.children;
+  }
+}
+
+function ActiveEnvironment() {
+  const band = useAppStore((s) => pickHdriBand(s.timeOfDay));
+  const hdriUrl = ASSET_MANIFEST.hdri[band];
+
+  if (!hdriUrl) {
+    return <ProceduralEnvironment />;
+  }
+
+  return (
+    <HdriErrorBoundary key={hdriUrl} fallback={<ProceduralEnvironment />}>
+      <Suspense fallback={<ProceduralEnvironment />}>
+        <DreiEnvironment files={hdriUrl} resolution={256} frames={1} />
+      </Suspense>
+    </HdriErrorBoundary>
+  );
+}
 
 function SkyDome({ material }: { material: THREE.ShaderMaterial }) {
   return (
@@ -193,8 +283,15 @@ export function SkyAndLighting() {
     }
 
     gl.toneMappingExposure = tod.exposure;
-    // Keep glass reflections luminous in daylight and subtly present at blue-hour dusk
-    scene.environmentIntensity = THREE.MathUtils.lerp(1.28, 0.44, tod.nightFactor);
+    // Per-band HDRI exposure balance: keep golden-hour glass rich & smoked, keep night luminous
+    const band = pickHdriBand(hour);
+    const targetEnv =
+      band === 'day'
+        ? THREE.MathUtils.lerp(0.42, 0.5, tod.nightFactor)
+        : band === 'sunset'
+          ? 0.52
+          : 0.58;
+    scene.environmentIntensity = targetEnv;
   });
 
   return (
@@ -226,31 +323,7 @@ export function SkyAndLighting() {
 
       <directionalLight ref={rimRef} position={[-65, 32, -45]} intensity={0.85} color="#88bdf2" />
 
-      <DreiEnvironment resolution={256} frames={1}>
-        <Lightformer
-          form="ring"
-          intensity={2.1}
-          color="#b9dcff"
-          position={[0, 14, 0]}
-          rotation={[Math.PI / 2, 0, 0]}
-          scale={28}
-        />
-        <Lightformer
-          form="circle"
-          intensity={3.0}
-          color="#ffe3b3"
-          position={[14, 7, 12]}
-          scale={7}
-        />
-        <Lightformer
-          form="rect"
-          intensity={0.38}
-          color="#d8cec0"
-          position={[0, -5, 0]}
-          rotation={[-Math.PI / 2, 0, 0]}
-          scale={[32, 32, 1]}
-        />
-      </DreiEnvironment>
+      <ActiveEnvironment />
     </>
   );
 }
