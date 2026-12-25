@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import {
   getFlutedWalnutTexture,
   getLeafSprayTexture,
+  getOnyxTexture,
   getTravertineBumpTexture,
   getTravertineTexture,
   getWoodBumpTexture,
@@ -631,8 +632,8 @@ function PorteCochereEntrance({
         </mesh>
       </group>
 
-      {/* Signature square white stone planter with textured olive leaf spray tree */}
-      <group position={[-12.5, 0, 20.5]}>
+      {/* Signature square white stone planter moved outside roadway to frame west plaza corner */}
+      <group position={[-19.2, 0, 14.5]}>
         <mesh position={[0, 0.48, 0]} material={materials.podiumStone} castShadow receiveShadow>
           <boxGeometry args={[2.5, 0.96, 2.5]} />
         </mesh>
@@ -676,6 +677,7 @@ export function Tower() {
     const travTex = getTravertineTexture();
     const travBump = getTravertineBumpTexture();
     const leafSpray = getLeafSprayTexture();
+    const onyxTex = getOnyxTexture();
 
     return {
       leafSpray,
@@ -748,11 +750,12 @@ export function Tower() {
         roughness: 0.58,
       }),
       lobbyGlow: new THREE.MeshStandardMaterial({
-        color: '#ffe3b3',
-        emissive: '#FFC777',
-        emissiveIntensity: 0.65,
-        roughness: 0.28,
-        toneMapped: false,
+        map: onyxTex,
+        color: '#f5d9aa',
+        emissive: '#d89b4c',
+        emissiveMap: onyxTex,
+        emissiveIntensity: 0.55,
+        roughness: 0.34,
       }),
       windowGlow: new THREE.MeshStandardMaterial({
         color: '#f5d7a8',
@@ -810,8 +813,8 @@ export function Tower() {
     materials.balconyLed.opacity = glowFactor * 0.88;
     materials.balconyLed.visible = glowFactor > 0.02;
 
-    materials.lobbyGlow.emissiveIntensity = THREE.MathUtils.lerp(0.32, 1.38, glowFactor);
-    materials.canopyLight.emissiveIntensity = THREE.MathUtils.lerp(0.75, 1.95, glowFactor);
+    materials.lobbyGlow.emissiveIntensity = THREE.MathUtils.lerp(0.38, 1.05, glowFactor);
+    materials.canopyLight.emissiveIntensity = THREE.MathUtils.lerp(0.75, 1.85, glowFactor);
   });
 
   const bridgeMaxFloors = cutawayActive ? Math.max(0, Math.min(17, selectedUnit.level - 2)) : 17;
@@ -871,9 +874,20 @@ export function Tower() {
           <mesh position={[0, 2.55, -2.35]} material={materials.flutedWood}>
             <boxGeometry args={[24.2, 5.1, 0.22]} />
           </mesh>
+          {/* Backlit veined honey-amber onyx focal wall framed with slim bronze mullions */}
           <mesh position={[0, 2.6, -2.2]} material={materials.lobbyGlow}>
-            <boxGeometry args={[8.5, 3.2, 0.06]} />
+            <boxGeometry args={[8.4, 3.2, 0.06]} />
           </mesh>
+          {[-4.2, -1.4, 1.4, 4.2].map((ox) => (
+            <mesh key={`onyx-rib-${ox}`} position={[ox, 2.6, -2.14]} material={materials.bronze}>
+              <boxGeometry args={[0.09, 3.28, 0.08]} />
+            </mesh>
+          ))}
+          {[1.0, 4.2].map((oy) => (
+            <mesh key={`onyx-rail-${oy}`} position={[0, oy, -2.14]} material={materials.bronze}>
+              <boxGeometry args={[8.5, 0.09, 0.08]} />
+            </mesh>
+          ))}
           {/* Curved-front concierge reception desk */}
           <mesh position={[0, 0.6, -1.0]} material={materials.podiumStone} castShadow>
             <boxGeometry args={[5.4, 1.12, 1.0]} />

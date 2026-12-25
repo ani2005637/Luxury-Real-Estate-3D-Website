@@ -16,8 +16,8 @@ function AnimatedFountain() {
   const ringLedMatRef = useRef<THREE.MeshStandardMaterial>(null);
   const todRef = useRef(createTimeOfDayState());
 
-  // Build silky translucent continuous parabolic water arc tubes (NO bead dots!)
-  const jetCount = 16;
+  // Build delicate proportionate parabolic water arc streams sized to the smaller r=4.35 m fountain
+  const jetCount = 12;
   const arcGeometries = useMemo(() => {
     const geos: THREE.TubeGeometry[] = [];
     for (let j = 0; j < jetCount; j++) {
@@ -26,21 +26,51 @@ function AnimatedFountain() {
       for (let k = 0; k <= 24; k++) {
         const u = k / 24;
         const inv = 1 - u;
-        const r = inv * inv * 6.8 + 2 * inv * u * 3.55 + u * u * 1.35;
-        const y = inv * inv * 0.54 + 2 * inv * u * 4.85 + u * u * 0.65;
+        const r = inv * inv * 3.6 + 2 * inv * u * 1.9 + u * u * 0.78;
+        const y = inv * inv * 0.5 + 2 * inv * u * 2.55 + u * u * 0.56;
         pts.push(new THREE.Vector3(Math.cos(angle) * r, y, Math.sin(angle) * r));
       }
       const curve = new THREE.CatmullRomCurve3(pts);
-      geos.push(new THREE.TubeGeometry(curve, 32, 0.045, 6, false));
+      geos.push(new THREE.TubeGeometry(curve, 28, 0.02, 6, false));
     }
     return geos;
+  }, []);
+
+  // Delicate secondary lower cascade arcs spilling gracefully from the mid bowl
+  const innerArcGeometries = useMemo(() => {
+    const geos: THREE.TubeGeometry[] = [];
+    for (let j = 0; j < 8; j++) {
+      const angle = (j / 8) * Math.PI * 2 + 0.2;
+      const pts: THREE.Vector3[] = [];
+      for (let k = 0; k <= 16; k++) {
+        const u = k / 16;
+        const inv = 1 - u;
+        const r = inv * inv * 1.32 + 2 * inv * u * 1.85 + u * u * 2.25;
+        const y = inv * inv * 1.15 + 2 * inv * u * 1.4 + u * u * 0.48;
+        pts.push(new THREE.Vector3(Math.cos(angle) * r, y, Math.sin(angle) * r));
+      }
+      const curve = new THREE.CatmullRomCurve3(pts);
+      geos.push(new THREE.TubeGeometry(curve, 20, 0.015, 5, false));
+    }
+    return geos;
+  }, []);
+
+  // Splash positions where the outer jets meet the water surface
+  const jetSplashPositions = useMemo(() => {
+    const pts: Array<[number, number]> = [];
+    for (let j = 0; j < jetCount; j++) {
+      const a = (j / jetCount) * Math.PI * 2;
+      pts.push([Math.cos(a) * 3.6, Math.sin(a) * 3.6]);
+    }
+    return pts;
   }, []);
 
   useEffect(() => {
     return () => {
       arcGeometries.forEach((g) => g.dispose());
+      innerArcGeometries.forEach((g) => g.dispose());
     };
-  }, [arcGeometries]);
+  }, [arcGeometries, innerArcGeometries]);
 
   const arcFlowTexture = useMemo(() => {
     const canvas = document.createElement('canvas');
@@ -48,17 +78,17 @@ function AnimatedFountain() {
     canvas.height = 32;
     const ctx = canvas.getContext('2d')!;
     const g = ctx.createLinearGradient(0, 0, 256, 0);
-    g.addColorStop(0, 'rgba(235,250,255,0.65)');
-    g.addColorStop(0.25, 'rgba(255,255,255,0.95)');
-    g.addColorStop(0.5, 'rgba(220,246,255,0.55)');
-    g.addColorStop(0.75, 'rgba(255,255,255,0.95)');
-    g.addColorStop(1, 'rgba(235,250,255,0.65)');
+    g.addColorStop(0, 'rgba(215,244,255,0.28)');
+    g.addColorStop(0.22, 'rgba(255,255,255,0.88)');
+    g.addColorStop(0.45, 'rgba(200,236,252,0.22)');
+    g.addColorStop(0.72, 'rgba(255,255,255,0.78)');
+    g.addColorStop(1, 'rgba(215,244,255,0.28)');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, 256, 32);
     const t = new THREE.CanvasTexture(canvas);
     t.wrapS = THREE.RepeatWrapping;
     t.wrapT = THREE.ClampToEdgeWrapping;
-    t.repeat.set(3, 1);
+    t.repeat.set(4, 1);
     arcTexRef.current = t;
     return t;
   }, []);
@@ -69,8 +99,8 @@ function AnimatedFountain() {
     };
   }, [arcFlowTexture]);
 
-  // Fine mist spray strictly for the tall center plume + gentle splash mist
-  const centerParticles = 420;
+  // Delicate airy mist spray strictly tapering upward around the center spire (no chunky snowballs!)
+  const centerParticles = 280;
   const { positions, seeds, phases } = useMemo(() => {
     const pos = new Float32Array(centerParticles * 3);
     const s = new Float32Array(centerParticles);
@@ -134,9 +164,9 @@ function AnimatedFountain() {
         const seed = seeds[i];
         const base = phases[i];
         const u = (base + t * 1.15) % 1;
-        const spread = 0.08 + u * u * 0.72;
+        const spread = 0.03 + Math.pow(u, 1.4) * 0.24;
         const a = (seed * 2.1 + u * 6.2 + t * 1.4) % (Math.PI * 2);
-        const y = 2.95 + Math.sin(u * Math.PI * 0.86) * 4.45;
+        const y = 1.9 + Math.sin(u * Math.PI * 0.88) * 1.85;
         arr[i * 3] = Math.cos(a) * spread * Math.sin(i * 3.7);
         arr[i * 3 + 1] = y;
         arr[i * 3 + 2] = Math.sin(a) * spread * Math.cos(i * 2.9);
@@ -146,24 +176,24 @@ function AnimatedFountain() {
   });
 
   return (
-    <group position={[-0.6, 0, 29]} name="animated-fountain">
-      {/* Multi-tier classical-modern travertine fountain bowls */}
-      <mesh position={[0, 1.55, 0]} castShadow receiveShadow>
-        <cylinderGeometry args={[2.35, 0.98, 0.44, 36]} />
+    <group position={[-0.6, 0, 30.5]} name="animated-fountain">
+      {/* Compact, proportionate multi-tier travertine fountain bowls (~40% smaller!) */}
+      <mesh position={[0, 1.05, 0]} castShadow receiveShadow>
+        <cylinderGeometry args={[1.38, 0.58, 0.28, 32]} />
         <meshStandardMaterial color="#F1E9DA" roughness={0.44} />
       </mesh>
-      <mesh position={[0, 2.25, 0]} castShadow>
-        <cylinderGeometry args={[0.38, 0.66, 1.2, 24]} />
+      <mesh position={[0, 1.48, 0]} castShadow>
+        <cylinderGeometry args={[0.24, 0.42, 0.68, 20]} />
         <meshStandardMaterial color="#E5DCCB" roughness={0.46} />
       </mesh>
-      <mesh position={[0, 2.9, 0]} castShadow>
-        <cylinderGeometry args={[1.18, 0.5, 0.32, 32]} />
+      <mesh position={[0, 1.85, 0]} castShadow>
+        <cylinderGeometry args={[0.72, 0.3, 0.22, 28]} />
         <meshStandardMaterial color="#F5EFE3" roughness={0.4} />
       </mesh>
 
-      {/* Subtle sea-glass underwater LED uplight ring (tasteful, zero neon overload) */}
-      <mesh position={[0, 0.52, 0]} rotation={[Math.PI / 2, 0, 0]}>
-        <torusGeometry args={[2.55, 0.065, 8, 40]} />
+      {/* Subtle sea-glass underwater LED uplight ring */}
+      <mesh position={[0, 0.48, 0]} rotation={[Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[1.55, 0.048, 8, 36]} />
         <meshStandardMaterial
           ref={ringLedMatRef}
           color="#6dc1d1"
@@ -173,26 +203,64 @@ function AnimatedFountain() {
         />
       </mesh>
 
-      {/* Smooth silky continuous translucent water arcs */}
+      {/* Delicate silky translucent outer water arcs */}
       {arcGeometries.map((g, i) => (
-        <mesh key={i} geometry={g}>
+        <mesh key={`outer-${i}`} geometry={g}>
           <meshBasicMaterial
             map={arcFlowTexture}
-            color="#eaf8ff"
+            color="#f0faff"
             transparent
-            opacity={0.48}
+            opacity={0.42}
             depthWrite={false}
           />
         </mesh>
       ))}
 
-      {/* Soft translucent shimmering center jet core */}
-      <mesh position={[0, 5.1, 0]}>
-        <cylinderGeometry args={[0.08, 0.24, 4.4, 16, 1, true]} />
-        <meshBasicMaterial color="#effaff" transparent opacity={0.32} depthWrite={false} side={THREE.DoubleSide} />
+      {/* Graceful secondary inner cascade streams spilling from the mid bowl */}
+      {innerArcGeometries.map((g, i) => (
+        <mesh key={`inner-${i}`} geometry={g}>
+          <meshBasicMaterial
+            map={arcFlowTexture}
+            color="#e6f7ff"
+            transparent
+            opacity={0.34}
+            depthWrite={false}
+          />
+        </mesh>
+      ))}
+
+      {/* Soft translucent shimmering splash rings where outer jets meet the water */}
+      {jetSplashPositions.map(([sx, sz], i) => (
+        <mesh key={`splash-${i}`} position={[sx, 0.478, sz]} rotation={[-Math.PI / 2, 0, 0]}>
+          <ringGeometry args={[0.05, 0.24, 14]} />
+          <meshBasicMaterial color="#e6f8ff" transparent opacity={0.28} depthWrite={false} />
+        </mesh>
+      ))}
+
+      {/* Elegant lower tapering vertical center water spire (proportional to smaller fountain!) */}
+      <mesh position={[0, 2.75, 0]}>
+        <cylinderGeometry args={[0.03, 0.1, 1.85, 14, 1, true]} />
+        <meshBasicMaterial
+          map={arcFlowTexture}
+          color="#f4fcff"
+          transparent
+          opacity={0.46}
+          depthWrite={false}
+          side={THREE.DoubleSide}
+        />
+      </mesh>
+      <mesh position={[0, 2.48, 0]}>
+        <cylinderGeometry args={[0.09, 0.22, 1.32, 14, 1, true]} />
+        <meshBasicMaterial
+          color="#e5f6ff"
+          transparent
+          opacity={0.2}
+          depthWrite={false}
+          side={THREE.DoubleSide}
+        />
       </mesh>
 
-      {/* Fine mist plume around tall center spray */}
+      {/* Delicate airy mist halo around the center spire */}
       <points ref={pointsRef}>
         <bufferGeometry>
           <bufferAttribute
@@ -205,20 +273,20 @@ function AnimatedFountain() {
         <pointsMaterial
           map={sprayTexture}
           color="#f2fbff"
-          size={0.44}
+          size={0.18}
           transparent
-          opacity={0.62}
+          opacity={0.34}
           depthWrite={false}
           blending={THREE.NormalBlending}
         />
       </points>
 
-      <mesh ref={ripple1Ref} position={[0, 0.528, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <ringGeometry args={[2.1, 2.3, 44]} />
+      <mesh ref={ripple1Ref} position={[0, 0.48, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[1.15, 1.28, 36]} />
         <meshBasicMaterial color="#dcf7ff" transparent opacity={0.4} depthWrite={false} />
       </mesh>
-      <mesh ref={ripple2Ref} position={[0, 0.528, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <ringGeometry args={[2.1, 2.3, 44]} />
+      <mesh ref={ripple2Ref} position={[0, 0.48, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[1.15, 1.28, 36]} />
         <meshBasicMaterial color="#dcf7ff" transparent opacity={0.4} depthWrite={false} />
       </mesh>
     </group>
@@ -373,10 +441,11 @@ function LuxuryCar({
       <mesh geometry={bodyGeo} castShadow receiveShadow>
         <meshPhysicalMaterial
           color={bodyColor}
-          roughness={isLightPaint ? 0.24 : 0.19}
-          metalness={isLightPaint ? 0.32 : 0.56}
-          clearcoat={0.92}
-          clearcoatRoughness={0.08}
+          roughness={isLightPaint ? 0.2 : 0.16}
+          metalness={isLightPaint ? 0.36 : 0.62}
+          clearcoat={1.0}
+          clearcoatRoughness={0.05}
+          envMapIntensity={1.45}
         />
       </mesh>
 
@@ -384,11 +453,11 @@ function LuxuryCar({
       <mesh geometry={glassGeo}>
         <meshPhysicalMaterial
           color="#131c26"
-          roughness={0.06}
-          metalness={0.78}
+          roughness={0.05}
+          metalness={0.82}
           clearcoat={1.0}
-          clearcoatRoughness={0.04}
-          envMapIntensity={1.25}
+          clearcoatRoughness={0.03}
+          envMapIntensity={1.45}
         />
       </mesh>
 
@@ -396,12 +465,31 @@ function LuxuryCar({
       <mesh geometry={roofGeo} castShadow>
         <meshPhysicalMaterial
           color={bodyColor}
-          roughness={isLightPaint ? 0.24 : 0.19}
-          metalness={isLightPaint ? 0.32 : 0.54}
-          clearcoat={0.92}
-          clearcoatRoughness={0.08}
+          roughness={isLightPaint ? 0.2 : 0.16}
+          metalness={isLightPaint ? 0.36 : 0.6}
+          clearcoat={1.0}
+          clearcoatRoughness={0.05}
+          envMapIntensity={1.45}
         />
       </mesh>
+
+      {/* Subtle satin-chrome beltline trim & flush door handles along both sides */}
+      {[-0.96, 0.96].map((sx) => (
+        <group key={`trim-${sx}`}>
+          <mesh position={[sx * 0.89, isSuv ? 1.095 : 0.915, isSuv ? -0.45 : -0.32]}>
+            <boxGeometry args={[0.025, 0.028, isSuv ? 2.86 : 2.38]} />
+            <meshStandardMaterial color="#cfd3d8" roughness={0.2} metalness={0.92} />
+          </mesh>
+          <mesh position={[sx * 1.02, isSuv ? 0.94 : 0.78, 0.05]}>
+            <boxGeometry args={[0.03, 0.035, 0.22]} />
+            <meshStandardMaterial color="#d2d5da" roughness={0.24} metalness={0.85} />
+          </mesh>
+          <mesh position={[sx * 1.02, isSuv ? 0.94 : 0.78, -0.82]}>
+            <boxGeometry args={[0.03, 0.035, 0.22]} />
+            <meshStandardMaterial color="#d2d5da" roughness={0.24} metalness={0.85} />
+          </mesh>
+        </group>
+      ))}
 
       {/* Thin gloss-black / body-tone side pillar accents for authentic glazing separation */}
       {[-0.845, 0.845].map((px) => (
@@ -435,18 +523,31 @@ function LuxuryCar({
         </mesh>
       ))}
 
-      {/* Sculpted dark front grille */}
+      {/* Sculpted dark front grille with refined satin horizontal slats */}
       <mesh position={[0, isSuv ? 0.68 : 0.56, frontZ + 0.01]}>
         <boxGeometry args={[1.22, isSuv ? 0.3 : 0.22, 0.07]} />
-        <meshStandardMaterial color="#141619" roughness={0.38} metalness={0.82} />
+        <meshStandardMaterial color="#121418" roughness={0.35} metalness={0.82} />
       </mesh>
+      {[0.07, 0, -0.07].map((dy, gi) => (
+        <mesh key={gi} position={[0, (isSuv ? 0.68 : 0.56) + dy * (isSuv ? 1.0 : 0.7), frontZ + 0.048]}>
+          <boxGeometry args={[1.14, 0.018, 0.018]} />
+          <meshStandardMaterial color="#bfc5cd" roughness={0.22} metalness={0.92} />
+        </mesh>
+      ))}
+      {/* Sculpted vertical side air intakes flanking the grille */}
+      {[-0.74, 0.74].map((ix) => (
+        <mesh key={`intake-${ix}`} position={[ix, isSuv ? 0.62 : 0.52, frontZ + 0.012]}>
+          <boxGeometry args={[0.14, isSuv ? 0.26 : 0.18, 0.05]} />
+          <meshStandardMaterial color="#14171c" roughness={0.42} metalness={0.6} />
+        </mesh>
+      ))}
       {/* Subtle chrome/satin lower splitter trim */}
       <mesh position={[0, isSuv ? 0.46 : 0.38, frontZ + 0.01]}>
         <boxGeometry args={[1.48, 0.05, 0.06]} />
         <meshStandardMaterial color="#d2d5da" roughness={0.25} metalness={0.88} />
       </mesh>
 
-      {/* Alloy multi-spoke wheels with dark arch liners behind tires */}
+      {/* Multi-spoke machined alloy wheels with dark arch liners and radial spoke detail */}
       {[
         [-0.94, wheelY, 1.42],
         [0.94, wheelY, 1.42],
@@ -455,20 +556,37 @@ function LuxuryCar({
       ].map(([wx, wy, wz], i) => (
         <group key={i} position={[wx, wy, wz]} rotation={[0, 0, Math.PI / 2]}>
           <mesh position={[0, wx < 0 ? -0.14 : 0.14, 0]}>
-            <cylinderGeometry args={[wheelR + 0.05, wheelR + 0.05, 0.1, 20]} />
-            <meshStandardMaterial color="#111214" roughness={0.9} />
+            <cylinderGeometry args={[wheelR + 0.06, wheelR + 0.06, 0.12, 20]} />
+            <meshStandardMaterial color="#0e1013" roughness={0.92} />
           </mesh>
           <mesh castShadow>
-            <cylinderGeometry args={[wheelR, wheelR, 0.25, 22]} />
-            <meshStandardMaterial color="#18181a" roughness={0.85} />
+            <cylinderGeometry args={[wheelR, wheelR, 0.25, 24]} />
+            <meshStandardMaterial color="#16171a" roughness={0.88} />
           </mesh>
+          {/* Dark recessed wheel barrel */}
           <mesh>
-            <cylinderGeometry args={[wheelR * 0.66, wheelR * 0.66, 0.27, 16]} />
-            <meshStandardMaterial color="#d8dade" roughness={0.2} metalness={0.9} />
+            <cylinderGeometry args={[wheelR * 0.68, wheelR * 0.68, 0.265, 20]} />
+            <meshStandardMaterial color="#1f2227" roughness={0.45} metalness={0.7} />
           </mesh>
-          <mesh>
-            <cylinderGeometry args={[0.085, 0.085, 0.29, 10]} />
-            <meshStandardMaterial color="#2b2d30" roughness={0.4} metalness={0.7} />
+          {/* Outer machined alloy rim lip ring */}
+          <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, wx < 0 ? 0.132 : -0.132, 0]}>
+            <torusGeometry args={[wheelR * 0.67, 0.022, 8, 24]} />
+            <meshStandardMaterial color="#dde0e4" roughness={0.18} metalness={0.94} />
+          </mesh>
+          {/* 5 crisp twin-alloy spokes */}
+          {[0, 1, 2, 3, 4].map((si) => (
+            <mesh
+              key={si}
+              position={[0, wx < 0 ? 0.134 : -0.134, 0]}
+              rotation={[0, (si / 5) * Math.PI * 2, 0]}
+            >
+              <boxGeometry args={[wheelR * 1.24, 0.018, 0.036]} />
+              <meshStandardMaterial color="#d4d7dc" roughness={0.2} metalness={0.92} />
+            </mesh>
+          ))}
+          <mesh position={[0, wx < 0 ? 0.14 : -0.14, 0]}>
+            <cylinderGeometry args={[0.075, 0.075, 0.035, 12]} />
+            <meshStandardMaterial color="#202328" roughness={0.35} metalness={0.8} />
           </mesh>
         </group>
       ))}
@@ -562,18 +680,18 @@ export function ArrivalScene() {
     <group name="arrival-details">
       <AnimatedFountain />
 
-      {/* Sculpted luxury vehicles (auto-upgrades to CC0 .glb when configured in ASSET_MANIFEST.models) */}
-      {/* White SUV prominently in front of the fountain basin */}
+      {/* Vehicles strictly aligned on physical traffic lanes (zero reversing / zero fountain crossing!) */}
+      {/* 1. White SUV circulating counterclockwise on east lane of the wide 10.2 m roundabout loop */}
       <GltfVehicleSlot
         url={ASSET_MANIFEST.models.luxurySuv}
-        position={[4.8, 0.04, 39.2]}
-        rotationY={1.32}
+        position={[9.6, 0.045, 34.5]}
+        rotationY={Math.PI * 0.88}
         targetLength={4.85}
         bodyColor="#f5f3ee"
         fallback={
           <LuxuryCar
-            position={[4.8, 0.04, 39.2]}
-            rotationY={1.32}
+            position={[9.6, 0.045, 34.5]}
+            rotationY={Math.PI * 0.88}
             bodyColor="#f5f3ee"
             isSuv
             headlightMat={headlightMat}
@@ -582,17 +700,17 @@ export function ArrivalScene() {
           />
         }
       />
-      {/* Bronze/champagne sedan parked near the glass lobby entrance */}
+      {/* 2. Bronze/champagne sedan approaching cleanly dead-center on the dedicated INBOUND right-hand lane */}
       <GltfVehicleSlot
         url={ASSET_MANIFEST.models.luxurySedan}
-        position={[-7.8, 0.04, 15.8]}
-        rotationY={1.57}
+        position={[4.3, 0.045, 53.5]}
+        rotationY={Math.PI}
         targetLength={4.75}
         bodyColor="#a88e68"
         fallback={
           <LuxuryCar
-            position={[-7.8, 0.04, 15.8]}
-            rotationY={1.57}
+            position={[4.3, 0.045, 53.5]}
+            rotationY={Math.PI}
             bodyColor="#a88e68"
             headlightMat={headlightMat}
             taillightMat={taillightMat}
@@ -600,17 +718,17 @@ export function ArrivalScene() {
           />
         }
       />
-      {/* Obsidian dark luxury sedan pulled gracefully right so the revolving door is unobstructed */}
+      {/* 3. Obsidian dark sedan stopped gracefully in the dedicated porte-cochère drop-off lane facing exit */}
       <GltfVehicleSlot
         url={ASSET_MANIFEST.models.luxurySedan}
-        position={[11.6, 0.04, 24.8]}
-        rotationY={-0.36}
+        position={[1.8, 0.045, 16.0]}
+        rotationY={-Math.PI * 0.5}
         targetLength={4.75}
         bodyColor="#151c28"
         fallback={
           <LuxuryCar
-            position={[11.6, 0.04, 24.8]}
-            rotationY={-0.36}
+            position={[1.8, 0.045, 16.0]}
+            rotationY={-Math.PI * 0.5}
             bodyColor="#151c28"
             headlightMat={headlightMat}
             taillightMat={taillightMat}
@@ -622,7 +740,7 @@ export function ArrivalScene() {
       {/* Subtle Arrival hotspots: invisible by default, smooth pinpoint + label on hover or selection/tap */}
       {viewMode === 'arrival' && !bookingOpen && (
         <>
-          <Html position={[-0.6, 3.15, 11.1]} center style={{ pointerEvents: 'auto' }}>
+          <Html position={[-0.6, 3.1, 11.1]} center style={{ pointerEvents: 'auto' }}>
             <HotspotPin
               variant="arrival"
               number=""
@@ -633,7 +751,7 @@ export function ArrivalScene() {
               onClick={() => setArrivalSpot('entrance')}
             />
           </Html>
-          <Html position={[-0.6, 3.25, 29.0]} center style={{ pointerEvents: 'auto' }}>
+          <Html position={[-0.6, 2.25, 30.5]} center style={{ pointerEvents: 'auto' }}>
             <HotspotPin
               variant="arrival"
               number=""

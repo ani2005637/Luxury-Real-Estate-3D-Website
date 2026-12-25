@@ -8,9 +8,9 @@ import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useAppStore } from '../../store/useAppStore';
 import { FLOOR_HEIGHT, NORTH_TOWER, PODIUM_HEIGHT, SOUTH_TOWER } from './Tower';
 
-export const DEFAULT_DESKTOP_CAM: [number, number, number] = [48, 42, 148];
-export const DEFAULT_MOBILE_CAM: [number, number, number] = [28, 44, 168];
-export const DEFAULT_TARGET: [number, number, number] = [-0.5, 30, 8];
+export const DEFAULT_DESKTOP_CAM: [number, number, number] = [54, 58, 180];
+export const DEFAULT_MOBILE_CAM: [number, number, number] = [32, 54, 198];
+export const DEFAULT_TARGET: [number, number, number] = [-0.6, 26, 16];
 
 export function CameraRig() {
   const controlsRef = useRef<OrbitControlsImpl>(null);
